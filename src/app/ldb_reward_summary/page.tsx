@@ -1,8 +1,14 @@
 "use client";
 import React, { useState, useMemo } from "react";
 import {
-  RefreshCw, Search, AlertCircle, BarChart3,
-  Printer, X, Filter, FileSpreadsheet,
+  RefreshCw,
+  Search,
+  AlertCircle,
+  BarChart3,
+  Printer,
+  X,
+  Filter,
+  FileSpreadsheet,
 } from "lucide-react";
 import XLSXStyle, {
   type CellObject,
@@ -17,25 +23,25 @@ import XLSXStyle, {
 // ══════════════════════════════════════════════════════════════════════════════
 
 interface LdbRow {
-  "ງວດ":                  string | number;
-  "ຈຳນວນລາງວັນ Sokxay":   string | number;
-  "ໂຊກຊ້ອນໂຊກ":            string | number;
-  "Spin":                  string | number;
-  "ລາງວັນ SCN":             string | number;
-  "LDB_FEE_REWARD_FTR":    string | number;
-  "FTR":                   string | number;
-  "FTR_FEE":               string | number;
-  "LDB_FEE_DEEPLINK":      string | number;
-  "LDB_FEE_LOTTO_SELL":    string | number;
-  "ລວມຫນີ້ທັງໝົດ":          string | number;
-  "ລວມມີທັງໝົດ":            string | number;
-  "ອາກອນ5%":               string | number;
+  ງວດ: string | number;
+  "ຈຳນວນລາງວັນ Sokxay": string | number;
+  ໂຊກຊ້ອນໂຊກ: string | number;
+  Spin: string | number;
+  "ລາງວັນ SCN": string | number;
+  LDB_FEE_REWARD_FTR: string | number;
+  FTR: string | number;
+  FTR_FEE: string | number;
+  LDB_FEE_DEEPLINK: string | number;
+  LDB_FEE_LOTTO_SELL: string | number;
+  ລວມຫນີ້ທັງໝົດ: string | number;
+  ລວມມີທັງໝົດ: string | number;
+  "ອາກອນ5%": string | number;
 }
 
 interface LdbTaxRow {
   DATE_TIME: string;
-  DRAWID:    string | number;
-  DEPOSIT:   number;
+  DRAWID: string | number;
+  DEPOSIT: number;
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -47,62 +53,62 @@ interface LdbTaxRow {
 //    H=ອາກອນ5%
 // ══════════════════════════════════════════════════════════════════════════════
 
-const FONT      = "Phetsarath OT";
-const BG_HEADER = "A9D18E";   // green
-const BG_TOTAL  = "C6EFCE";   // light green
-const LAST_COL  = 7;          // H (0-indexed)
+const FONT = "Phetsarath OT";
+// ສີຕາມ Tailwind ທີ່ໃຊ້ໃນຕາຕາລາງໜ້າເວັບ
+const BG_TH = "F0FDF4"; // green-50   (TH)
+const BG_THG = "D1FAE5"; // emerald-100 (THG, grand total)
+const BG_TDH = "ECFDF5"; // emerald-50  (TDH: ລວມຫນີ້ / ລວມມີ)
+const BG_TOTAL = "BBF7D0"; // green-200   (total-row)
+const TXT_HEAD = "334155"; // slate-700
+const TXT_PERIOD = "047857"; // emerald-700 (ງວດ)
+const LAST_COL = 13; // N (0-indexed) — 14 ຄໍລຳ ຄືໜ້າເວັບ
 
 type BSide = { color: CellStyleColor; style?: BorderType };
-const thin   = (): BSide => ({ style: "thin",   color: { rgb: "000000" } });
-const medium = (): BSide => ({ style: "medium", color: { rgb: "000000" } });
-const thick  = (): BSide => ({ style: "thick",  color: { rgb: "000000" } });
-const allThin  = (): CellStyle["border"] => ({ left:thin(), right:thin(), top:thin(), bottom:thin() });
-const medLeft  = (): CellStyle["border"] => ({ left:medium(), right:thin(), top:thin(), bottom:thin() });
+const thin = (): BSide => ({ style: "thin", color: { rgb: "000000" } });
+const allThin = (): CellStyle["border"] => ({
+  left: thin(),
+  right: thin(),
+  top: thin(),
+  bottom: thin(),
+});
 
 const sTitle = (sz = 12, bold = false): CellStyle => ({
-  font:      { name: FONT, sz, bold },
+  font: { name: FONT, sz, bold },
   alignment: { horizontal: "center", vertical: "center" },
 });
-const sHeader = (sz = 10): CellStyle => ({
-  font:      { name: FONT, bold: true, sz },
-  fill:      { patternType: "solid", fgColor: { rgb: BG_HEADER } },
+const sHead = (bg: string): CellStyle => ({
+  font: { name: FONT, bold: true, sz: 10, color: { rgb: TXT_HEAD } },
+  fill: { patternType: "solid", fgColor: { rgb: bg } },
   alignment: { horizontal: "center", vertical: "center", wrapText: true },
-  border:    allThin(),
+  border: allThin(),
 });
-const sData = (align: "center" | "right" = "right", leftMed = false): CellStyle => ({
-  font:      { name: FONT, sz: 10 },
+const sCell = (
+  align: "center" | "right" | "left",
+  opt: {
+    bg?: string;
+    bold?: boolean;
+    color?: string;
+    sz?: number;
+    num?: boolean;
+  } = {},
+): CellStyle => ({
+  font: {
+    name: FONT,
+    sz: opt.sz ?? 10,
+    bold: !!opt.bold,
+    ...(opt.color ? { color: { rgb: opt.color } } : {}),
+  },
+  ...(opt.bg
+    ? { fill: { patternType: "solid", fgColor: { rgb: opt.bg } } }
+    : {}),
   alignment: { horizontal: align, vertical: "center" },
-  numFmt:    "#,##0",
-  border:    leftMed ? medLeft() : allThin(),
-});
-const sDataText = (align: "center" | "left" = "center"): CellStyle => ({
-  font:      { name: FONT, sz: 10 },
-  alignment: { horizontal: align, vertical: "center" },
-  border:    allThin(),
-});
-const sSum = (): CellStyle => ({
-  font:      { name: FONT, bold: true, sz: 10 },
-  fill:      { patternType: "solid", fgColor: { rgb: BG_HEADER } },
-  alignment: { horizontal: "center", vertical: "center" },
-  numFmt:    "#,##0",
-  border:    allThin(),
-});
-const sTotalLabel = (): CellStyle => ({
-  font:      { name: FONT, bold: true, sz: 11 },
-  fill:      { patternType: "solid", fgColor: { rgb: BG_TOTAL } },
-  alignment: { horizontal: "center", vertical: "center" },
-  border:    { bottom: thick() },
-});
-const sTotalValue = (): CellStyle => ({
-  font:      { name: FONT, bold: true, sz: 11 },
-  fill:      { patternType: "solid", fgColor: { rgb: BG_TOTAL } },
-  alignment: { horizontal: "center", vertical: "center" },
-  numFmt:    "#,##0",
-  border:    { bottom: thick() },
+  ...(opt.num ? { numFmt: "#,##0" } : {}),
+  border: allThin(),
 });
 
-const C  = (v: string | number, s: CellStyle): CellObject => ({ v, t: typeof v === "number" ? "n" : "s", s } as CellObject);
-const CE = (s: CellStyle): CellObject => ({ v: "", t: "s", s } as CellObject);
+const C = (v: string | number, s: CellStyle): CellObject =>
+  ({ v, t: typeof v === "number" ? "n" : "s", s }) as CellObject;
+const CE = (s: CellStyle): CellObject => ({ v: "", t: "s", s }) as CellObject;
 
 function parseNum(v: string | number | null | undefined): number {
   if (v == null || v === "") return 0;
@@ -113,166 +119,228 @@ function parseNum(v: string | number | null | undefined): number {
 function fmtDate(s: string): string {
   if (!s) return "";
   const d = new Date(s);
-  return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 }
 
 const MONTH_LAO: Record<number, string> = {
-  1:"ມັງກອນ",2:"ກຸມພາ",3:"ມີນາ",4:"ເມສາ",5:"ພຶດສະພາ",6:"ມິຖຸນາ",
-  7:"ກໍລະກົດ",8:"ສິງຫາ",9:"ກັນຍາ",10:"ຕຸລາ",11:"ພະຈິກ",12:"ທັນວາ",
+  1: "ມັງກອນ",
+  2: "ກຸມພາ",
+  3: "ມີນາ",
+  4: "ເມສາ",
+  5: "ພຶດສະພາ",
+  6: "ມິຖຸນາ",
+  7: "ກໍລະກົດ",
+  8: "ສິງຫາ",
+  9: "ກັນຍາ",
+  10: "ຕຸລາ",
+  11: "ພະຈິກ",
+  12: "ທັນວາ",
 };
 function monthLabel(s: string): string {
   if (!s) return "";
   const d = new Date(s);
-  return `ເດືອນ ${MONTH_LAO[d.getMonth()+1] ?? ""} ${d.getFullYear()}`;
+  return `ເດືອນ ${MONTH_LAO[d.getMonth() + 1] ?? ""} ${d.getFullYear()}`;
 }
 
-function buildSheet(dateDisplay: string, dataRows: LdbRow[], taxItems: LdbTaxRow[]): WorkSheet {
+// ຄໍລຳຂໍ້ມູນ C–M ຄືກັບຕາຕາລາງໃນໜ້າເວັບ (ລຳດັບ, ງວດ ຢູ່ A, B ແລະ ອາກອນ5% ຢູ່ N)
+const DATA_COLS: { key: keyof LdbRow; head: string; bg?: string; w: number }[] =
+  [
+    { key: "ຈຳນວນລາງວັນ Sokxay", head: "ລາງວັນ Sokxay", w: 16 },
+    { key: "ໂຊກຊ້ອນໂຊກ", head: "ໂຊກຊ້ອນໂຊກ", w: 14 },
+    { key: "Spin", head: "Spin", w: 12 },
+    { key: "ລາງວັນ SCN", head: "ລາງວັນ SCN", w: 14 },
+    { key: "LDB_FEE_REWARD_FTR", head: "LDB_FEE_REWARD_FTR", w: 22 },
+    { key: "FTR", head: "FTR", w: 12 },
+    { key: "FTR_FEE", head: "FTR_FEE", w: 12 },
+    { key: "LDB_FEE_DEEPLINK", head: "LDB_FEE_DEEPLINK", w: 20 },
+    { key: "LDB_FEE_LOTTO_SELL", head: "LDB_FEE_LOTTO_SELL", w: 22 },
+    { key: "ລວມຫນີ້ທັງໝົດ", head: "ລວມຫນີ້\nທັງໝົດ", bg: BG_TDH, w: 16 },
+    { key: "ລວມມີທັງໝົດ", head: "ລວມມີ\nທັງໝົດ", bg: BG_TDH, w: 16 },
+  ];
+
+// ສະແດງຄ່າ 0 / ວ່າງ ເປັນຊ່ອງວ່າງ ຄືກັບ fmtVal ໃນໜ້າເວັບ
+function numOrBlank(
+  v: string | number | null | undefined,
+  s: CellStyle,
+): CellObject {
+  const n = parseNum(v);
+  return n === 0 ? CE(s) : C(n, s);
+}
+
+function buildSheet(dateDisplay: string, allRows: LdbRow[]): WorkSheet {
   const ws: WorkSheet = {};
   const merges: XLSXStyle.Range[] = [];
-  const S = (r: number, c: number, cl: CellObject) => { ws[XLSXStyle.utils.encode_cell({ r, c })] = cl; };
-  const M = (r1: number, c1: number, r2: number, c2: number) => { merges.push({ s:{r:r1,c:c1}, e:{r:r2,c:c2} }); };
+  const S = (r: number, c: number, cl: CellObject) => {
+    ws[XLSXStyle.utils.encode_cell({ r, c })] = cl;
+  };
+  const M = (r1: number, c1: number, r2: number, c2: number) => {
+    merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+  };
 
-  // ── R1-R3: Title ────────────────────────────────────────────────────────────
-  // Merge A:H (cols 0-7)
-  S(0,0, C(`ສະຫຼຸບຈ່າຍລາງວັນຫວຍຂອງ (LDB) ວັນທີ${dateDisplay}`,   sTitle(12, true)));
-  M(0,0, 0,LAST_COL); M(1,0, 1,LAST_COL); M(2,0, 2,LAST_COL);
+  // ແຖວຂໍ້ມູນ/ແຖວລວມ — ກົດເກນດຽວກັບໜ້າເວັບ (mergedRows, totalRow)
+  const isTot = (r: LdbRow) => r["ງວດ"] === "ລວມທັງໝົດ";
+  const dataRows = allRows
+    .filter((r) => !isTot(r))
+    .filter((r) => !!r["ງວດ"] || parseNum(r["ອາກອນ5%"]) !== 0);
+  const totalRow = allRows.find(isTot);
 
-  // ── R4: blank ───────────────────────────────────────────────────────────────
+  // ── R0: Title ───────────────────────────────────────────────────────────────
+  S(
+    0,
+    0,
+    C(`ສະຫຼຸບຈ່າຍລາງວັນຫວຍຂອງ (LDB) ວັນທີ${dateDisplay}`, sTitle(12, true)),
+  );
+  M(0, 0, 0, LAST_COL);
 
-
-  // ── R5: group headers ───────────────────────────────────────────────────────
-  //  A=ລຳດັບ (merge R5:R6)
-  //  B=ງວດທີ (merge R5:R6)
-  //  C-E = ການຈ່າຍລາງວັນແອັບ Sokxay (merge C5:E5) — ລາງວັນ / ໂຊກຊ້ອນໂຊກ / ໂຊກ Spin
-  //  F-G = ການຈ່າຍລາງວັນແອັບ SCN (merge F5:G5) — ລາງວັນ / ໂຊກຊ້ອນໂຊກ
-  //  H=ອາກອນ 5% (merge R5:R6)
-  S(4,0, C("ລຳດັບ",                              sHeader(10))); M(4,0, 5,0);
-  S(4,1, C("ງວດທີ",                              sHeader(11))); M(4,1, 5,1);
-  S(4,2, C("ການຈ່າຍລາງວັນແອັບ Sokxay",           sHeader(11)));
-  S(4,3, CE(sHeader(11))); S(4,4, CE(sHeader(11)));
-  M(4,2, 4,4);
-  S(4,5, C("ການຈ່າຍລາງວັນແອັບ SCN",              sHeader(11)));
-  S(4,6, CE(sHeader(11)));
-  M(4,5, 4,6);
-  S(4,7, C("ອາກອນ 5%",                           sHeader(10))); M(4,7, 5,7);
-
-  // ── R6: sub-headers ─────────────────────────────────────────────────────────
-  S(5,0, CE(sHeader(10))); S(5,1, CE(sHeader(11)));
-  S(5,2, C("ລາງວັນ",       sHeader(10)));
-  S(5,3, C("ໂຊກຊ້ອນໂຊກ",  sHeader(10)));
-  S(5,4, C("ໂຊກ Spin",    sHeader(10)));
-  S(5,5, C("ລາງວັນ",       sHeader(10)));
-  S(5,6, C("ໂຊກຊ້ອນໂຊກ",  sHeader(10)));
-  S(5,7, CE(sHeader(10)));
+  // ── R2-R3: Header (2 ຊັ້ນ ຄືໜ້າເວັບ) ─────────────────────────────────────────
+  const R_H1 = 2,
+    R_H2 = 3;
+  const rowSpanHead = (c: number, text: string) => {
+    S(R_H1, c, C(text, sHead(BG_TH)));
+    S(R_H2, c, CE(sHead(BG_TH)));
+    M(R_H1, c, R_H2, c);
+  };
+  rowSpanHead(0, "ລຳດັບ");
+  rowSpanHead(1, "ງວດ");
+  // ການຈ່າຍລາງວັນ Sokxay (C–F, 4 ຄໍລຳ)
+  S(R_H1, 2, C("ການຈ່າຍລາງວັນ Sokxay", sHead(BG_THG)));
+  for (let c = 3; c <= 5; c++) S(R_H1, c, CE(sHead(BG_THG)));
+  M(R_H1, 2, R_H1, 5);
+  // ຄ່າທຳນຽມ / FTR (G–K, 5 ຄໍລຳ)
+  S(R_H1, 6, C("ຄ່າທຳນຽມ / FTR", sHead(BG_THG)));
+  for (let c = 7; c <= 10; c++) S(R_H1, c, CE(sHead(BG_THG)));
+  M(R_H1, 6, R_H1, 10);
+  // ລວມຫນີ້ / ລວມມີ (L, M) ແລະ ອາກອນ 5% (N)
+  rowSpanHead(11, "ລວມຫນີ້\nທັງໝົດ");
+  rowSpanHead(12, "ລວມມີ\nທັງໝົດ");
+  rowSpanHead(13, "ອາກອນ 5%");
+  // ຫົວຄໍລຳຍ່ອຍ C–K
+  for (let i = 0; i < 9; i++)
+    S(R_H2, 2 + i, C(DATA_COLS[i].head, sHead(BG_TH)));
 
   // ── Data rows ───────────────────────────────────────────────────────────────
-  // Map from LdbRow fields to the 5 data columns:
-  //   C = ຈຳນວນລາງວັນ Sokxay  (Sokxay ລາງວັນ)
-  //   D = ໂຊກຊ້ອນໂຊກ           (Sokxay ໂຊກຊ້ອນໂຊກ)
-  //   E = Spin                  (Sokxay ໂຊກ Spin)
-  //   F = ລາງວັນ SCN             (SCN ລາງວັນ)
-  //   G = LDB_FEE_REWARD_FTR    (SCN ໂຊກຊ້ອນໂຊກ — closest match)
-  //   H = ອາກອນ5% (ຄິດໄລ່ລວມມາຕາມ DRAWID ຈາກ Backend ແລ້ວ)
+  const R0 = R_H2 + 1;
+  dataRows.forEach((dr, i) => {
+    const r = R0 + i;
+    S(r, 0, C(i + 1, sCell("center")));
+    S(
+      r,
+      1,
+      C(
+        String(dr["ງວດ"] ?? ""),
+        sCell("center", { bold: true, color: TXT_PERIOD }),
+      ),
+    );
+    DATA_COLS.forEach((col, k) => {
+      S(
+        r,
+        2 + k,
+        numOrBlank(dr[col.key], sCell("right", { bg: col.bg, num: true })),
+      );
+    });
+    S(r, 13, numOrBlank(dr["ອາກອນ5%"], sCell("right", { num: true })));
+  });
 
-  let sumC=0, sumD=0, sumE=0, sumF=0, sumG=0, sumH=0;
-  for (const dr of dataRows) {
-    sumC += parseNum(dr["ຈຳນວນລາງວັນ Sokxay"]);
-    sumD += parseNum(dr["ໂຊກຊ້ອນໂຊກ"]);
-    sumE += parseNum(dr["Spin"]);
-    sumF += parseNum(dr["ລາງວັນ SCN"]);
-    sumG += parseNum(dr["LDB_FEE_REWARD_FTR"]);
-  }
-  // ອາກອນ5% ຕໍ່ງວດ ໃຊ້ຄ່າ "ອາກອນ5%" ທີ່ Backend ຄິດໄລ່ລວມມາຕາມ DRAWID ແລ້ວ
-  // (ຄືກັນກັບວິທີສະແດງໃນ ສະຫຼຸບລາງວັນ BCEL — REWARD_BCEL_STMT) ແທນທີ່ຈະໃຊ້
-  // ລາຍການ taxItems ແບບຈັບຄູ່ຕາມລໍາດັບ ເຊິ່ງບໍ່ກົງກັບງວດ (DRAWID) ຈິງ
-  for (const dr of dataRows) sumH += parseNum(dr["ອາກອນ5%"]);
+  // ── SUM row (ແຖວ "ລວມທັງໝົດ" ຈາກ Backend ຄືໜ້າເວັບ) ────────────────────────────
+  let r = R0 + dataRows.length;
+  let nextRow = r;
+  if (totalRow) {
+    const t = (al: "center" | "right") =>
+      sCell(al, { bg: BG_TOTAL, bold: true, num: true });
+    S(r, 0, C("ລວມທັງໝົດ", sCell("center", { bg: BG_TOTAL, bold: true })));
+    S(r, 1, CE(t("center")));
+    M(r, 0, r, 1);
+    DATA_COLS.forEach((col, k) =>
+      S(r, 2 + k, numOrBlank(totalRow[col.key], t("right"))),
+    );
+    S(r, 13, numOrBlank(totalRow["ອາກອນ5%"], t("right")));
+    nextRow = r + 1;
 
-  const totalRows = dataRows.length;
-
-  for (let i=0; i<totalRows; i++) {
-    const r  = 6 + i;
-    const dr = dataRows[i] ?? null;
-
-    if (dr) {
-      S(r,0, C(i+1, { font:{name:FONT,sz:10}, alignment:{horizontal:"center",vertical:"center"}, border:medLeft() }));
-      S(r,1, C(String(dr["ງວດ"]),                        sDataText("center")));
-      S(r,2, C(parseNum(dr["ຈຳນວນລາງວັນ Sokxay"]),      sData("right")));
-      S(r,3, C(parseNum(dr["ໂຊກຊ້ອນໂຊກ"]),               sData("right")));
-      S(r,4, C(parseNum(dr["Spin"]),                      sData("right")));
-      S(r,5, C(parseNum(dr["ລາງວັນ SCN"]),                sData("right")));
-      S(r,6, C(parseNum(dr["LDB_FEE_REWARD_FTR"]),        sData("right")));
-      S(r,7, C(parseNum(dr["ອາກອນ5%"]),                   sData("right")));
-    } else {
-      S(r,0, CE({ font:{name:FONT,sz:10}, border:medLeft() }));
-      for (let c=1; c<=7; c++) S(r,c, CE(sData("right")));
+    // ── Grand total row (ສະແດງເມື່ອ ລວມຫນີ້ > 0 ຄືໜ້າເວັບ) ─────────────────────────
+    const grandDebt = parseNum(totalRow["ລວມຫນີ້ທັງໝົດ"]);
+    const grandCred = parseNum(totalRow["ລວມມີທັງໝົດ"]);
+    if (grandDebt > 0) {
+      const g = (al: "left" | "right") =>
+        sCell(al, { bg: BG_THG, bold: true, num: true, sz: 11 });
+      const rg = nextRow;
+      S(rg, 0, C("ລວມຈ່າຍທັງໝົດ (ລວມຫນີ້)", g("left")));
+      S(rg, 1, CE(g("left")));
+      M(rg, 0, rg, 1);
+      S(rg, 2, C(grandDebt, g("right")));
+      S(rg, 3, CE(g("right")));
+      S(rg, 4, CE(g("right")));
+      M(rg, 2, rg, 4);
+      S(rg, 5, C("ລວມໄດ້ຮັບ (ລວມມີ)", g("left")));
+      S(rg, 6, CE(g("left")));
+      M(rg, 5, rg, 6);
+      S(rg, 7, C(grandCred, g("right")));
+      for (let c = 8; c <= LAST_COL; c++) S(rg, c, CE(g("right")));
+      M(rg, 7, rg, LAST_COL);
+      nextRow = rg + 1;
     }
   }
 
-  // ── SUM row ─────────────────────────────────────────────────────────────────
-  const rSum = 6 + totalRows;
-  // A-B merged, empty label
-  S(rSum,0, CE(sSum())); S(rSum,1, CE(sSum())); M(rSum,0, rSum,1);
-  S(rSum,2, C(sumC, sSum()));
-  S(rSum,3, C(sumD, sSum()));
-  S(rSum,4, C(sumE, sSum()));
-  S(rSum,5, C(sumF, sSum()));
-  S(rSum,6, C(sumG, sSum()));
-  S(rSum,7, C(sumH, sSum()));
+  // ── Signature ───────────────────────────────────────────────────────────────
+  const rSig = nextRow + 2;
+  const sSig: CellStyle = {
+    font: { name: FONT, sz: 11 },
+    alignment: { horizontal: "center" },
+  };
+  S(rSig, 2, C("ຜູ້ກວດກາ", sSig));
+  S(rSig, 7, C("ຜູ້ສະຫຼຸບ", sSig));
 
-  // ── TOTAL row ────────────────────────────────────────────────────────────────
-  // "ລວມຈ່າຍທັງໝົດ" label (A-B), grand total = sum of all 5 data cols (C-E merge)
-  const rTot  = rSum + 1;
-  const grand = sumC + sumD + sumE + sumF + sumG;
-  S(rTot,0, C("ລວມຈ່າຍທັງໝົດ", sTotalLabel())); S(rTot,1, CE(sTotalLabel())); M(rTot,0, rTot,1);
-  S(rTot,2, C(grand, sTotalValue()));
-  S(rTot,3, CE(sTotalLabel())); S(rTot,4, CE(sTotalLabel()));
-  M(rTot,2, rTot,4);
-  for (let c=5; c<=LAST_COL; c++) S(rTot,c, CE(sTotalLabel()));
-
-  // ── Signature rows ───────────────────────────────────────────────────────────
-  const rSig = rTot + 3;
-  const sSig: CellStyle = { font:{name:FONT,sz:11}, alignment:{horizontal:"center"} };
-  S(rSig,2, C("ຜູ້ກວດກາ",  sSig));
-  S(rSig,5, C("ຜູ້ສະຫຼຸບ", sSig));
-
-  // ── Column widths ────────────────────────────────────────────────────────────
-  //  A     B      C      D      E      F      G      H
+  // ── Column widths / row heights ─────────────────────────────────────────────
   ws["!cols"] = [
-    {wch:6}, {wch:11}, {wch:18}, {wch:16}, {wch:14}, {wch:18}, {wch:16}, {wch:14},
+    { wch: 7 },
+    { wch: 12 },
+    ...DATA_COLS.map((c) => ({ wch: c.w })),
+    { wch: 14 },
   ];
   ws["!rows"] = [
-    {hpt:15},{hpt:15},{hpt:16},{hpt:8},
-    {hpt:30},{hpt:30},
-    ...Array.from({length:totalRows}, () => ({hpt:20})),
-    {hpt:24},{hpt:32},
-    {hpt:15},{hpt:15},{hpt:20},
+    { hpt: 22 },
+    { hpt: 8 },
+    { hpt: 24 },
+    { hpt: 32 },
+    ...Array.from({ length: nextRow - R0 }, () => ({ hpt: 20 })),
   ];
   ws["!merges"] = merges;
-  ws["!ref"] = XLSXStyle.utils.encode_range({r:0,c:0}, {r:rSig,c:LAST_COL});
+  ws["!ref"] = XLSXStyle.utils.encode_range(
+    { r: 0, c: 0 },
+    { r: rSig, c: LAST_COL },
+  );
   return ws;
 }
 
 async function exportLdbReward(
-  rows:     LdbRow[],
-  taxItems: LdbTaxRow[],
+  rows: LdbRow[],
   dateFrom: string,
-  dateTo:   string,
+  dateTo: string,
 ): Promise<void> {
-  const dataRows    = rows.filter(r => String(r["ງວດ"]) !== "ລວມທັງໝົດ");
-  const dateDisplay = dateFrom === dateTo
-    ? fmtDate(dateFrom)
-    : `${fmtDate(dateFrom)} ຫາ ${fmtDate(dateTo)}`;
-  const ws = buildSheet(dateDisplay, dataRows, taxItems);
+  const dateDisplay =
+    dateFrom === dateTo
+      ? fmtDate(dateFrom)
+      : `${fmtDate(dateFrom)} ຫາ ${fmtDate(dateTo)}`;
+  const ws = buildSheet(dateDisplay, rows);
   const wb = XLSXStyle.utils.book_new();
-  XLSXStyle.utils.book_append_sheet(wb, ws, (monthLabel(dateFrom) || "LDB Report").slice(0,31));
-  XLSXStyle.writeFile(wb, `LDB_Reward_${dateFrom||"all"}_to_${dateTo||"all"}.xlsx`);
+  XLSXStyle.utils.book_append_sheet(
+    wb,
+    ws,
+    (monthLabel(dateFrom) || "LDB Report").slice(0, 31),
+  );
+  XLSXStyle.writeFile(
+    wb,
+    `LDB_Reward_${dateFrom || "all"}_to_${dateTo || "all"}.xlsx`,
+  );
 }
 
-async function fetchLdbTaxRows(dateFrom: string, dateTo: string): Promise<LdbTaxRow[]> {
-  const qs = new URLSearchParams({view:"ldb_tax_reward_items"});
+async function fetchLdbTaxRows(
+  dateFrom: string,
+  dateTo: string,
+): Promise<LdbTaxRow[]> {
+  const qs = new URLSearchParams({ view: "ldb_tax_reward_items" });
   if (dateFrom) qs.set("date_from", dateFrom);
-  if (dateTo)   qs.set("date_to",   dateTo);
-  const res  = await fetch(`/api/oracle?${qs}`);
+  if (dateTo) qs.set("date_to", dateTo);
+  const res = await fetch(`/api/oracle?${qs}`);
   const json = await res.json();
   if (!res.ok) throw new Error(json.error ?? "ດຶງ LDB Tax ລົ້ມເຫຼວ");
   return Array.isArray(json.rows) ? json.rows : [];
@@ -375,26 +443,26 @@ const PRINT_CSS = `
 const isTotal = (row: LdbRow) => row["ງວດ"] === "ລວມທັງໝົດ";
 
 export default function LdbRewardSummaryPage() {
-  const [dateFrom,    setDateFrom]    = useState("");
-  const [dateTo,      setDateTo]      = useState("");
-  const [rows,        setRows]        = useState<LdbRow[]>([]);
-  const [taxItems,    setTaxItems]    = useState<LdbTaxRow[]>([]);
-  const [loading,     setLoading]     = useState(false);
-  const [error,       setError]       = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [rows, setRows] = useState<LdbRow[]>([]);
+  const [taxItems, setTaxItems] = useState<LdbTaxRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
-  const [exporting,   setExporting]   = useState(false);
-  const [printTime,   setPrintTime]   = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [printTime, setPrintTime] = useState("");
   const [appliedFrom, setAppliedFrom] = useState("");
-  const [appliedTo,   setAppliedTo]   = useState("");
+  const [appliedTo, setAppliedTo] = useState("");
 
   const fetchData = async (from: string, to: string) => {
     setLoading(true);
     setError(null);
     try {
-      const qs = new URLSearchParams({view:"ldb_reward_summary"});
+      const qs = new URLSearchParams({ view: "ldb_reward_summary" });
       if (from) qs.set("date_from", from);
-      if (to)   qs.set("date_to",   to);
-      const res  = await fetch(`/api/oracle?${qs}`);
+      if (to) qs.set("date_to", to);
+      const res = await fetch(`/api/oracle?${qs}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "ດຶງຂໍ້ມູນລົ້ມເຫຼວ");
       setRows(Array.isArray(json.rows) ? json.rows : []);
@@ -415,10 +483,14 @@ export default function LdbRewardSummaryPage() {
   };
 
   const handleClear = () => {
-    setDateFrom(""); setDateTo("");
-    setAppliedFrom(""); setAppliedTo("");
+    setDateFrom("");
+    setDateTo("");
+    setAppliedFrom("");
+    setAppliedTo("");
     setHasSearched(false);
-    setRows([]); setTaxItems([]); setError(null);
+    setRows([]);
+    setTaxItems([]);
+    setError(null);
   };
 
   const handlePrint = () => {
@@ -429,7 +501,7 @@ export default function LdbRewardSummaryPage() {
   const handleExport = async () => {
     setExporting(true);
     try {
-      await exportLdbReward(rows, taxItems, appliedFrom, appliedTo);
+      await exportLdbReward(rows, appliedFrom, appliedTo);
     } catch (e) {
       alert("Export ລົ້ມເຫຼວ: " + (e instanceof Error ? e.message : String(e)));
     } finally {
@@ -437,8 +509,8 @@ export default function LdbRewardSummaryPage() {
     }
   };
 
-  const allDataRows = useMemo(() => rows.filter(r => !isTotal(r)), [rows]);
-  const totalRow    = useMemo(() => rows.find(r => isTotal(r)),    [rows]);
+  const allDataRows = useMemo(() => rows.filter((r) => !isTotal(r)), [rows]);
+  const totalRow = useMemo(() => rows.find((r) => isTotal(r)), [rows]);
 
   const parseN = (v: string | number | null | undefined) =>
     parseFloat(String(v ?? "0").replace(/,/g, "")) || 0;
@@ -452,33 +524,47 @@ export default function LdbRewardSummaryPage() {
       .filter(({ row }) => !!row["ງວດ"] || parseN(row["ອາກອນ5%"]) !== 0);
   }, [allDataRows]);
 
-  const hasData   = hasSearched && mergedRows.length > 0;
+  const hasData = hasSearched && mergedRows.length > 0;
   const hasFilter = dateFrom || dateTo;
 
-  const grandDebt = useMemo(() => totalRow ? parseN(totalRow["ລວມຫນີ້ທັງໝົດ"]) : 0, [totalRow]);
-  const grandCred = useMemo(() => totalRow ? parseN(totalRow["ລວມມີທັງໝົດ"])    : 0, [totalRow]);
+  const grandDebt = useMemo(
+    () => (totalRow ? parseN(totalRow["ລວມຫນີ້ທັງໝົດ"]) : 0),
+    [totalRow],
+  );
+  const grandCred = useMemo(
+    () => (totalRow ? parseN(totalRow["ລວມມີທັງໝົດ"]) : 0),
+    [totalRow],
+  );
 
   const fmt = (n: number) =>
-    n.toLocaleString("en-US", {minimumFractionDigits:0, maximumFractionDigits:0});
+    n.toLocaleString("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
 
   const fmtVal = (v: string | number | null | undefined): string => {
     if (v == null || v === "") return "";
-    const n = typeof v === "number" ? v : parseFloat(String(v).replace(/,/g, ""));
+    const n =
+      typeof v === "number" ? v : parseFloat(String(v).replace(/,/g, ""));
     if (isNaN(n) || n === 0) return "";
     return fmt(n);
   };
 
-  const TH  = "px-1.5 py-2 text-center font-bold text-slate-700 whitespace-nowrap bg-green-50 border border-black text-[9px]";
-  const THG = "px-1.5 py-2 text-center font-bold text-slate-700 whitespace-nowrap bg-emerald-100 border border-black text-[9px]";
-  const TD  = "px-1.5 py-1.5 text-right font-mono border border-black text-[9px] whitespace-nowrap";
-  const TDC = "px-1.5 py-1.5 text-center font-mono border border-black text-[9px]";
-  const TDH = "px-1.5 py-1.5 text-right font-mono border border-black text-[9px] whitespace-nowrap bg-emerald-50";
+  const TH =
+    "px-1.5 py-2 text-center font-bold text-slate-700 whitespace-nowrap bg-green-50 border border-black text-[9px]";
+  const THG =
+    "px-1.5 py-2 text-center font-bold text-slate-700 whitespace-nowrap bg-emerald-100 border border-black text-[9px]";
+  const TD =
+    "px-1.5 py-1.5 text-right font-mono border border-black text-[9px] whitespace-nowrap";
+  const TDC =
+    "px-1.5 py-1.5 text-center font-mono border border-black text-[9px]";
+  const TDH =
+    "px-1.5 py-1.5 text-right font-mono border border-black text-[9px] whitespace-nowrap bg-emerald-50";
 
   return (
     <>
       <style>{PRINT_CSS}</style>
       <div className="print-area flex flex-col gap-4">
-
         {/* ── Screen Header ──────────────────────────────────────────────── */}
         <div className="flex flex-wrap items-center justify-between gap-3 no-print">
           <div className="flex items-center gap-2.5">
@@ -502,9 +588,16 @@ export default function LdbRewardSummaryPage() {
                   disabled={exporting}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 transition"
                 >
-                  {exporting
-                    ? <><RefreshCw size={13} className="animate-spin" /> ກຳລັງ Export...</>
-                    : <><FileSpreadsheet size={13} /> Export Excel</>}
+                  {exporting ? (
+                    <>
+                      <RefreshCw size={13} className="animate-spin" /> ກຳລັງ
+                      Export...
+                    </>
+                  ) : (
+                    <>
+                      <FileSpreadsheet size={13} /> Export Excel
+                    </>
+                  )}
                 </button>
                 <button
                   onClick={handlePrint}
@@ -523,18 +616,24 @@ export default function LdbRewardSummaryPage() {
             <Filter size={14} /> ຕົວກອງຂໍ້ມູນ
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-slate-500 font-medium">ວັນທີ ຈາກ (DATE_TIME)</label>
+            <label className="text-xs text-slate-500 font-medium">
+              ວັນທີ ຈາກ (DATE_TIME)
+            </label>
             <input
-              type="date" value={dateFrom}
-              onChange={e => setDateFrom(e.target.value)}
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
               className="px-3 py-2 text-sm border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-slate-500 font-medium">ວັນທີ ຫາ (DATE_TIME)</label>
+            <label className="text-xs text-slate-500 font-medium">
+              ວັນທີ ຫາ (DATE_TIME)
+            </label>
             <input
-              type="date" value={dateTo}
-              onChange={e => setDateTo(e.target.value)}
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
               className="px-3 py-2 text-sm border border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
             />
           </div>
@@ -544,9 +643,15 @@ export default function LdbRewardSummaryPage() {
               disabled={loading}
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 transition"
             >
-              {loading
-                ? <><RefreshCw size={13} className="animate-spin" /> ກຳລັງໂຫຼດ...</>
-                : <><Search size={13} /> ສະແດງຂໍ້ມູນ</>}
+              {loading ? (
+                <>
+                  <RefreshCw size={13} className="animate-spin" /> ກຳລັງໂຫຼດ...
+                </>
+              ) : (
+                <>
+                  <Search size={13} /> ສະແດງຂໍ້ມູນ
+                </>
+              )}
             </button>
             {(hasFilter || hasSearched) && (
               <button
@@ -558,7 +663,9 @@ export default function LdbRewardSummaryPage() {
             )}
             {hasSearched && (
               <span className="text-xs text-slate-500 bg-white border border-black rounded-lg px-2.5 py-2">
-                {loading ? "ກໍາລັງດຶງ..." : `${allDataRows.length.toLocaleString()} ງວດ`}
+                {loading
+                  ? "ກໍາລັງດຶງ..."
+                  : `${allDataRows.length.toLocaleString()} ງວດ`}
               </span>
             )}
           </div>
@@ -577,32 +684,54 @@ export default function LdbRewardSummaryPage() {
 
         {/* ── Print Header ───────────────────────────────────────────────── */}
         <div className="hidden print:block mb-2">
-          <div style={{display:"flex", flexDirection:"column", alignItems:"flex-start"}}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+            }}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/sokxay.png"
               alt="Company Logo"
-              style={{height:"48px", width:"auto", objectFit:"contain"}}
+              style={{ height: "48px", width: "auto", objectFit: "contain" }}
             />
-            <p style={{fontSize:"9px", color:"#888", margin:"2px 0 0 2px", whiteSpace:"nowrap"}}>
+            <p
+              style={{
+                fontSize: "9px",
+                color: "#888",
+                margin: "2px 0 0 2px",
+                whiteSpace: "nowrap",
+              }}
+            >
               ພິມວັນທີ: {printTime || new Date().toLocaleString("lo-LA")}
             </p>
           </div>
         </div>
 
         {/* ── Print title ────────────────────────────────────────────────── */}
-        <div className="hidden print:block mb-2" style={{textAlign:"center"}}>
-          <div style={{fontSize:"13px", fontWeight:"bold"}}>
+        <div
+          className="hidden print:block mb-2"
+          style={{ textAlign: "center" }}
+        >
+          <div style={{ fontSize: "13px", fontWeight: "bold" }}>
             ສາທາລະນະລັດ ປະຊາທິປະໄຕ ປະຊາຊົນລາວ
           </div>
-          <div style={{fontSize:"11px"}}>
+          <div style={{ fontSize: "11px" }}>
             ສັນຕິພາບ ເອກະລາດ ປະຊາທິປະໄຕ ເອກະພາບ ວັດທະນາຖາວອນ
           </div>
-          <h1 style={{fontSize:"14px", fontWeight:"bold", margin:"4px 0 0 0"}}>
+          <h1
+            style={{
+              fontSize: "14px",
+              fontWeight: "bold",
+              margin: "4px 0 0 0",
+            }}
+          >
             ຕາຕາລາງສະຫຼຸບຈ່າຍລາງວັນ LDB
           </h1>
           {(appliedFrom || appliedTo) && (
-            <div style={{marginTop:"3px", fontSize:"10px", color:"#555"}}>
+            <div style={{ marginTop: "3px", fontSize: "10px", color: "#555" }}>
               ວັນທີ: {appliedFrom || ""} ຫາ {appliedTo || ""}
             </div>
           )}
@@ -620,7 +749,9 @@ export default function LdbRewardSummaryPage() {
               <BarChart3 size={36} className="opacity-30" />
               <p className="text-sm">
                 ເລືອກວັນທີ ແລ້ວກົດ{" "}
-                <span className="font-semibold text-emerald-600">ສະແດງຂໍ້ມູນ</span>
+                <span className="font-semibold text-emerald-600">
+                  ສະແດງຂໍ້ມູນ
+                </span>
               </p>
             </div>
           ) : !hasData ? (
@@ -633,13 +764,31 @@ export default function LdbRewardSummaryPage() {
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr>
-                    <th className={TH}  rowSpan={2}>ລຳດັບ</th>
-                    <th className={TH}  rowSpan={2}>ງວດ</th>
-                    <th className={THG} colSpan={4}>ການຈ່າຍລາງວັນ Sokxay</th>
-                    <th className={THG} colSpan={5}>ຄ່າທຳນຽມ / FTR</th>
-                    <th className={TH}  rowSpan={2}>ລວມຫນີ້<br/>ທັງໝົດ</th>
-                    <th className={TH}  rowSpan={2}>ລວມມີ<br/>ທັງໝົດ</th>
-                    <th className={TH}  rowSpan={2}>ອາກອນ 5%</th>
+                    <th className={TH} rowSpan={2}>
+                      ລຳດັບ
+                    </th>
+                    <th className={TH} rowSpan={2}>
+                      ງວດ
+                    </th>
+                    <th className={THG} colSpan={4}>
+                      ການຈ່າຍລາງວັນ Sokxay
+                    </th>
+                    <th className={THG} colSpan={5}>
+                      ຄ່າທຳນຽມ / FTR
+                    </th>
+                    <th className={TH} rowSpan={2}>
+                      ລວມຫນີ້
+                      <br />
+                      ທັງໝົດ
+                    </th>
+                    <th className={TH} rowSpan={2}>
+                      ລວມມີ
+                      <br />
+                      ທັງໝົດ
+                    </th>
+                    <th className={TH} rowSpan={2}>
+                      ອາກອນ 5%
+                    </th>
                   </tr>
                   <tr>
                     <th className={TH}>ລາງວັນ Sokxay</th>
@@ -654,57 +803,120 @@ export default function LdbRewardSummaryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {mergedRows.map(({row}, i) => (
+                  {mergedRows.map(({ row }, i) => (
                     <tr key={i} className="hover:bg-emerald-50">
                       <td className={TDC}>{i + 1}</td>
-                      <td className={TDC + " text-emerald-700 font-semibold"}>{row?.["ງວດ"] ?? ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["ຈຳນວນລາງວັນ Sokxay"])  : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["ໂຊກຊ້ອນໂຊກ"])            : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["Spin"])                   : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["ລາງວັນ SCN"])              : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["LDB_FEE_REWARD_FTR"])     : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["FTR"])                    : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["FTR_FEE"])                : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["LDB_FEE_DEEPLINK"])       : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["LDB_FEE_LOTTO_SELL"])     : ""}</td>
-                      <td className={TDH}>{row ? fmtVal(row["ລວມຫນີ້ທັງໝົດ"])          : ""}</td>
-                      <td className={TDH}>{row ? fmtVal(row["ລວມມີທັງໝົດ"])            : ""}</td>
-                      <td className={TD}>{row ? fmtVal(row["ອາກອນ5%"])                : ""}</td>
+                      <td className={TDC + " text-emerald-700 font-semibold"}>
+                        {row?.["ງວດ"] ?? ""}
+                      </td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["ຈຳນວນລາງວັນ Sokxay"]) : ""}
+                      </td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["ໂຊກຊ້ອນໂຊກ"]) : ""}
+                      </td>
+                      <td className={TD}>{row ? fmtVal(row["Spin"]) : ""}</td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["ລາງວັນ SCN"]) : ""}
+                      </td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["LDB_FEE_REWARD_FTR"]) : ""}
+                      </td>
+                      <td className={TD}>{row ? fmtVal(row["FTR"]) : ""}</td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["FTR_FEE"]) : ""}
+                      </td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["LDB_FEE_DEEPLINK"]) : ""}
+                      </td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["LDB_FEE_LOTTO_SELL"]) : ""}
+                      </td>
+                      <td className={TDH}>
+                        {row ? fmtVal(row["ລວມຫນີ້ທັງໝົດ"]) : ""}
+                      </td>
+                      <td className={TDH}>
+                        {row ? fmtVal(row["ລວມມີທັງໝົດ"]) : ""}
+                      </td>
+                      <td className={TD}>
+                        {row ? fmtVal(row["ອາກອນ5%"]) : ""}
+                      </td>
                     </tr>
                   ))}
 
                   {/* SUM row */}
                   {totalRow && (
                     <tr className="total-row bg-green-200 font-bold">
-                      <td className={TDC + " bg-green-200 font-bold"} colSpan={2}>ລວມທັງໝົດ</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["ຈຳນວນລາງວັນ Sokxay"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["ໂຊກຊ້ອນໂຊກ"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["Spin"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["ລາງວັນ SCN"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["LDB_FEE_REWARD_FTR"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["FTR"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["FTR_FEE"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["LDB_FEE_DEEPLINK"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["LDB_FEE_LOTTO_SELL"])}</td>
-                      <td className={TDH + " bg-green-200 font-bold"}>{fmtVal(totalRow["ລວມຫນີ້ທັງໝົດ"])}</td>
-                      <td className={TDH + " bg-green-200 font-bold"}>{fmtVal(totalRow["ລວມມີທັງໝົດ"])}</td>
-                      <td className={TD + " bg-green-200 font-bold"}>{fmtVal(totalRow["ອາກອນ5%"])}</td>
+                      <td
+                        className={TDC + " bg-green-200 font-bold"}
+                        colSpan={2}
+                      >
+                        ລວມທັງໝົດ
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["ຈຳນວນລາງວັນ Sokxay"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["ໂຊກຊ້ອນໂຊກ"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["Spin"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["ລາງວັນ SCN"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["LDB_FEE_REWARD_FTR"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["FTR"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["FTR_FEE"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["LDB_FEE_DEEPLINK"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["LDB_FEE_LOTTO_SELL"])}
+                      </td>
+                      <td className={TDH + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["ລວມຫນີ້ທັງໝົດ"])}
+                      </td>
+                      <td className={TDH + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["ລວມມີທັງໝົດ"])}
+                      </td>
+                      <td className={TD + " bg-green-200 font-bold"}>
+                        {fmtVal(totalRow["ອາກອນ5%"])}
+                      </td>
                     </tr>
                   )}
 
                   {/* Grand total row */}
                   {totalRow && grandDebt > 0 && (
                     <tr className="grand-total-row bg-emerald-100 font-bold">
-                      <td className="px-3 py-2 text-left font-bold border border-black text-[10px] bg-emerald-100" colSpan={2}>
+                      <td
+                        className="px-3 py-2 text-left font-bold border border-black text-[10px] bg-emerald-100"
+                        colSpan={2}
+                      >
                         ລວມຈ່າຍທັງໝົດ (ລວມຫນີ້)
                       </td>
-                      <td className="px-3 py-2 text-right font-mono font-bold border border-black text-[11px] bg-emerald-100" colSpan={3}>
+                      <td
+                        className="px-3 py-2 text-right font-mono font-bold border border-black text-[11px] bg-emerald-100"
+                        colSpan={3}
+                      >
                         {fmt(grandDebt)}
                       </td>
-                      <td className="px-3 py-2 text-left font-bold border border-black text-[10px] bg-emerald-100" colSpan={2}>
+                      <td
+                        className="px-3 py-2 text-left font-bold border border-black text-[10px] bg-emerald-100"
+                        colSpan={2}
+                      >
                         ລວມໄດ້ຮັບ (ລວມມີ)
                       </td>
-                      <td className="px-3 py-2 text-right font-mono font-bold border border-black text-[11px] bg-emerald-100" colSpan={7}>
+                      <td
+                        className="px-3 py-2 text-right font-mono font-bold border border-black text-[11px] bg-emerald-100"
+                        colSpan={7}
+                      >
                         {fmt(grandCred)}
                       </td>
                     </tr>
@@ -720,15 +932,21 @@ export default function LdbRewardSummaryPage() {
           <div className="print-signature hidden">
             <div className="sig-box">
               <div className="sig-line">ຜູ້ສະຫຼຸບ</div>
-              <div className="sig-role">( .............................................. )</div>
+              <div className="sig-role">
+                ( .............................................. )
+              </div>
             </div>
             <div className="sig-box">
               <div className="sig-line">ຜູ້ກວດສອບ</div>
-              <div className="sig-role">( .............................................. )</div>
+              <div className="sig-role">
+                ( .............................................. )
+              </div>
             </div>
             <div className="sig-box">
               <div className="sig-line">ຜູ້ອະນຸມັດ</div>
-              <div className="sig-role">( .............................................. )</div>
+              <div className="sig-role">
+                ( .............................................. )
+              </div>
             </div>
           </div>
         )}

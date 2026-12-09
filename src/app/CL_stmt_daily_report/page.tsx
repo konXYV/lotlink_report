@@ -297,8 +297,14 @@ export default function ClStmtDailyReportPage() {
                         const x = ln.cells[c];
                         return [
                           <td key={c + "o"} className={`${TD} ${x.brk ? "text-red-600 font-bold bg-red-50" : ""}`}>{fmt2(x.open)}</td>,
-                          <td key={c + "d"} className={TD}>{x.dr ? fmt2(x.dr) : "-"}</td>,
-                          <td key={c + "c"} className={TD}>{x.cr ? fmt2(x.cr) : "-"}</td>,
+                          <td key={c + "d"} className={TD}>
+                            {x.dr ? fmt2(x.dr) : "-"}
+                            {x.nDr > 0 && <span className="block text-[10px] font-normal text-slate-400">{fmtInt(x.nDr)} ລາຍການ</span>}
+                          </td>,
+                          <td key={c + "c"} className={TD}>
+                            {x.cr ? fmt2(x.cr) : "-"}
+                            {x.nCr > 0 && <span className="block text-[10px] font-normal text-slate-400">{fmtInt(x.nCr)} ລາຍການ</span>}
+                          </td>,
                           <td key={c + "e"} className={TD}>{fmt2(x.close)}</td>,
                         ];
                       })}
@@ -316,13 +322,15 @@ export default function ClStmtDailyReportPage() {
                         const bad = f.key === "close" && res.summary[c].bad;
                         const bg = f.green ? GREEN : "bg-white";
                         const cells = [
-                          <td key={c + "l"} colSpan={2} className={`px-2 py-1 text-right font-bold border border-black text-[12px] whitespace-nowrap ${bg}`}>{f.label}</td>,
+                          <td key={c + "l"} colSpan={f.count ? 2 : 3} className={`px-2 py-1 text-right font-bold border border-black text-[12px] whitespace-nowrap ${bg}`}>{f.label}</td>,
                         ];
-                        cells.push(
-                          <td key={c + "n"} className={`px-2 py-1 text-center font-bold num border border-black text-[12px] whitespace-nowrap ${bg}`} title={f.count ? "ຈຳນວນລາຍການ" : undefined}>
-                            {f.count ? fmtInt(res.summary[c][f.count]) : ""}
-                          </td>,
-                        );
+                        if (f.count) {
+                          cells.push(
+                            <td key={c + "n"} className="px-2 py-1 text-center font-bold num border border-black text-[12px] whitespace-nowrap bg-white" title="ຈຳນວນລາຍການ">
+                              {fmtInt(res.summary[c][f.count])}
+                            </td>,
+                          );
+                        }
                         cells.push(
                           <td key={c + "v"} className={`px-2 py-1 text-right font-bold num border border-black text-[12px] whitespace-nowrap ${bg} ${bad ? "text-red-600" : ""}`}>{fmt2(res.summary[c][f.key])}</td>,
                         );

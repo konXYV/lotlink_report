@@ -15,7 +15,7 @@ export interface StmtPriorRow { BANK_ACCT: string; PRIOR_BAL: number }
 export interface StmtAcctRow { BANK_ACCT: string; BANK_ACCT_NAME: string | null; BANK_ID: string | null; CURENCY: string | null }
 export interface StmtDailyApi { days: StmtDailyRow[]; prior: StmtPriorRow[]; accts: StmtAcctRow[] }
 
-export interface Cell { open: number; dr: number; cr: number; close: number; brk: boolean }
+export interface Cell { open: number; dr: number; cr: number; close: number; brk: boolean; nDr: number; nCr: number }
 export interface DayLine { date: string; cells: Record<string, Cell> }
 export interface CcySummary {
   open: number; dr: number; cr: number; close: number;
@@ -90,7 +90,7 @@ export function buildStmtDaily(api: StmtDailyApi, dates: string[]): StmtDailyRes
 
   const lines: DayLine[] = dates.map((date) => ({
     date,
-    cells: Object.fromEntries(ccys.map((c) => [c, { open: 0, dr: 0, cr: 0, close: 0, brk: false }])),
+    cells: Object.fromEntries(ccys.map((c) => [c, { open: 0, dr: 0, cr: 0, close: 0, brk: false, nDr: 0, nCr: 0 }])),
   }));
   const cnt: Record<string, { nDr: number; nCr: number }> = Object.fromEntries(ccys.map((c) => [c, { nDr: 0, nCr: 0 }]));
 
@@ -119,7 +119,7 @@ export function buildStmtDaily(api: StmtDailyApi, dates: string[]): StmtDailyRes
       cell.open += bal;
       if (r) {
         bal = bal + r.CR - r.DR;
-        cell.dr += r.DR; cell.cr += r.CR;
+        cell.dr += r.DR; cell.cr += r.CR; cell.nDr += r.N_DR; cell.nCr += r.N_CR;
         cnt[ccy].nDr += r.N_DR; cnt[ccy].nCr += r.N_CR;
       }
       cell.close += bal;

@@ -7,13 +7,13 @@ import {
 } from "./clXlsxCommon";
 
 const COMPANY = "ລາຍງານການເຄື່ອນໄຫວບັນຊີ ບໍລິສັດ ຊິແອວ ແຊ່ງໝາຈຳກັດ";
-const HEAD = ["ລຳດັບ", "ເລກບັນຊີ", "ທະນາຄານ", "ສະກຸນເງິນ", "ຍອດຍົກມາ", "ເຄື່ອນໄຫວໜີ້", "ເຄື່ອນໄຫວມີ", "ຍອດເຫຼືອທ້າຍ"];
+const HEAD = ["ລຳດັບ", "ເລກບັນຊີ", "ທະນາຄານ", "ສະກຸນເງິນ", "ຍອດຍົກມາ", "ເຄື່ອນໄຫວໜີ້", "ຈຳນວນລາຍການໜີ້", "ເຄື່ອນໄຫວມີ", "ຈຳນວນລາຍການມີ", "ຍອດເຫຼືອທ້າຍ"];
 
 export async function exportClBalance(rows: BalanceRaw[], dateFrom: string, dateTo: string) {
   const sections = buildBalance(rows);
   const ws: WorkSheet = {};
   const merges: XLSXStyle.Range[] = [];
-  const LAST = 7;
+  const LAST = 9;
   const m = (r0: number, c0: number, r1: number, c1: number) => merges.push({ s: { r: r0, c: c0 }, e: { r: r1, c: c1 } });
   const green = sHead("548235", { bold: true, color: "FFFFFF" });
   const left = { ...sCellC(12), alignment: { horizontal: "left", vertical: "center" } } as ReturnType<typeof sCellC>;
@@ -33,15 +33,19 @@ export async function exportClBalance(rows: BalanceRaw[], dateFrom: string, date
       put(ws, r, 3, txt(l.ccy, sCellC(12)));
       put(ws, r, 4, numv(l.open, sCellN({ fmt: NUM_A })));
       put(ws, r, 5, numv(l.dr, sCellN({ fmt: NUM_A })));
-      put(ws, r, 6, numv(l.cr, sCellN({ fmt: NUM_A })));
-      put(ws, r, 7, numv(l.close, sCellN({ fmt: NUM_A, bad: Math.abs(l.diff) >= 0.005 })));
+      put(ws, r, 6, numv(l.nDr, sCellN({ fmt: "#,##0", center: true })));
+      put(ws, r, 7, numv(l.cr, sCellN({ fmt: NUM_A })));
+      put(ws, r, 8, numv(l.nCr, sCellN({ fmt: "#,##0", center: true })));
+      put(ws, r, 9, numv(l.close, sCellN({ fmt: NUM_A, bad: Math.abs(l.diff) >= 0.005 })));
       r++;
     }
     put(ws, r, 0, txt("ລວມ", sSub(NUM_A))); fillRange(ws, r, 0, r, 3, () => blank(sSub(NUM_A))); m(r, 0, r, 3);
     put(ws, r, 4, numv(s.total.open, sSub(NUM_A)));
     put(ws, r, 5, numv(s.total.dr, sSub(NUM_A)));
-    put(ws, r, 6, numv(s.total.cr, sSub(NUM_A)));
-    put(ws, r, 7, numv(s.total.close, sSub(NUM_A)));
+    put(ws, r, 6, numv(s.total.nDr, sSub("#,##0")));
+    put(ws, r, 7, numv(s.total.cr, sSub(NUM_A)));
+    put(ws, r, 8, numv(s.total.nCr, sSub("#,##0")));
+    put(ws, r, 9, numv(s.total.close, sSub(NUM_A)));
     r += 2;
   }
   void BG;
@@ -49,7 +53,7 @@ export async function exportClBalance(rows: BalanceRaw[], dateFrom: string, date
 
   ws["!ref"] = XLSXStyle.utils.encode_range({ s: { r: 0, c: 0 }, e: { r, c: LAST } });
   ws["!merges"] = merges;
-  ws["!cols"] = colWidths([8, 20, 12, 12, 24, 24, 24, 24]);
+  ws["!cols"] = colWidths([8, 20, 12, 12, 24, 24, 14, 24, 14, 24]);
   applyFonts(ws);
 
   const wb = XLSXStyle.utils.book_new();

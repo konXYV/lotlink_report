@@ -1,10 +1,10 @@
 "use client";
 // ─── ລາຍງານຍອດຍົກມາ (CL) : ຍອດຍົກມາ · ເຄື່ອນໄຫວໜີ້/ມີ · ຍອດເຫຼືອທ້າຍ — ແຍກສະກຸນເງິນ ແລະ ເລກບັນຊີ ───
-// ແຫຼ່ງຂໍ້ມູນ CL_BCEL_STMT_SUM · ເລືອກຊ່ວງວັນທີ ຈາກ — ຫາ
+// ແຫຼ່ງຂໍ້ມູນ CL_BCEL_STMT · ເລືອກຊ່ວງວັນທີ ຈາກ — ຫາ
 import React, { useMemo, useState } from "react";
 import { RefreshCw, Search, AlertCircle, AlertTriangle, Wallet, Printer, X, Filter, FileSpreadsheet } from "lucide-react";
 import {
-  NO_CCY, buildBalance, dayLabel, fmt2, isOff, toBalanceRows, type BalanceRaw,
+  NO_CCY, buildBalance, dayLabel, fmt2, fmtInt, isOff, toBalanceRows, type BalanceRaw,
 } from "@/lib/clBalanceCore";
 import { exportClBalance } from "@/lib/ExportClBalance";
 import { useAuth } from "@/lib/authContext";
@@ -132,7 +132,7 @@ export default function ClBalanceReportPage() {
             </div>
             <div>
               <h1 className="text-base font-semibold text-slate-800">ລາຍງານຍອດຍົກມາ ແຍກບັນຊີ ແລະ ສະກຸນເງິນ (CL)</h1>
-              <p className="text-xs text-slate-400">CL_BCEL_STMT_SUM + CL_BANK_ACCT · ຍອດຍົກມາ · ເຄື່ອນໄຫວໜີ້/ມີ · ຍອດເຫຼືອທ້າຍ</p>
+              <p className="text-xs text-slate-400">CL_BCEL_STMT + CL_BANK_ACCT · ຍອດຍົກມາ · ເຄື່ອນໄຫວໜີ້/ມີ · ຍອດເຫຼືອທ້າຍ</p>
             </div>
           </div>
           {hasData && (
@@ -228,7 +228,7 @@ export default function ClBalanceReportPage() {
               <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-300 rounded-xl text-sm text-amber-800">
                 <AlertTriangle size={16} className="mt-0.5 shrink-0" />
                 <p>
-                  ພົບ {multiCount} ວັນ-ບັນຊີ ທີ່ SOLD ຫຼື BALANCE ບໍ່ເທົ່າກັນລະຫວ່າງ TXN_TYPE ໃນວັນດຽວ — ຍອດຍົກມາ/ເຫຼືອທ້າຍ ອາດບໍ່ຖືກ, ກວດການຄຳນວນ BALANCE ໃນຕາຕະລາງ
+                  ພົບ {multiCount} ບັນຊີ ທີ່ຫາຍອດເລີ່ມຕົ້ນຈາກ BANK_ENDING_BALANCE ບໍ່ໄດ້ຊັດເຈນ — ຍອດຍົກມາ/ເຫຼືອທ້າຍ ອາດບໍ່ຖືກ, ກວດຂໍ້ມູນລາຍການຂອງບັນຊີນັ້ນ
                 </p>
               </div>
             )}
@@ -271,7 +271,7 @@ export default function ClBalanceReportPage() {
           </div>
         ) : rows.length === 0 ? (
           <div className="bg-white border border-black rounded-xl overflow-hidden">
-            {emptyMsg("ບໍ່ມີຂໍ້ມູນໃນ CL_BCEL_STMT_SUM")}
+            {emptyMsg("ບໍ່ມີຂໍ້ມູນໃນ CL_BCEL_STMT")}
           </div>
         ) : (
           <>
@@ -317,8 +317,14 @@ export default function ClBalanceReportPage() {
                             <td className={TDC}>{l.bank || "—"}</td>
                             <td className={TDC}>{l.ccy}</td>
                             <td className={TD}>{fmt2(l.open)}</td>
-                            <td className={TD}>{l.hasMove ? fmt2(l.dr) : "-"}</td>
-                            <td className={TD}>{l.hasMove ? fmt2(l.cr) : "-"}</td>
+                            <td className={TD}>
+                              {l.hasMove && l.dr ? fmt2(l.dr) : "-"}
+                              {l.nDr > 0 && <span className="block text-[10px] font-normal text-slate-400">{fmtInt(l.nDr)} ລາຍການ</span>}
+                            </td>
+                            <td className={TD}>
+                              {l.hasMove && l.cr ? fmt2(l.cr) : "-"}
+                              {l.nCr > 0 && <span className="block text-[10px] font-normal text-slate-400">{fmtInt(l.nCr)} ລາຍການ</span>}
+                            </td>
                             <td
                               className={`${TD} ${bad ? "text-red-600 font-bold bg-red-50" : ""}`}
                               title={bad ? `ສ່ວນຕ່າງ ${fmt2(l.diff)}` : undefined}
@@ -331,8 +337,14 @@ export default function ClBalanceReportPage() {
                       <tr className="sub-row">
                         <td colSpan={4} className={`${SUB} text-center`}>ລວມ {s.ccy === NO_CCY ? "" : s.ccy}</td>
                         <td className={SUB}>{fmt2(s.total.open)}</td>
-                        <td className={SUB}>{s.total.dr ? fmt2(s.total.dr) : "-"}</td>
-                        <td className={SUB}>{s.total.cr ? fmt2(s.total.cr) : "-"}</td>
+                        <td className={SUB}>
+                          {s.total.dr ? fmt2(s.total.dr) : "-"}
+                          {s.total.nDr > 0 && <span className="block text-[10px] font-normal text-slate-500">{fmtInt(s.total.nDr)} ລາຍການ</span>}
+                        </td>
+                        <td className={SUB}>
+                          {s.total.cr ? fmt2(s.total.cr) : "-"}
+                          {s.total.nCr > 0 && <span className="block text-[10px] font-normal text-slate-500">{fmtInt(s.total.nCr)} ລາຍການ</span>}
+                        </td>
                         <td className={SUB}>{fmt2(s.total.close)}</td>
                       </tr>
                     </tbody>

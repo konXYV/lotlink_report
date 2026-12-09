@@ -1,8 +1,8 @@
 // lib/clBalanceCore.ts
 // ─── ລາຍງານຍອດຍົກມາ (CL) — ແຍກຕາມສະກຸນເງິນ ແລະ ເລກບັນຊີ ─────────────────────────────
-// ແຫຼ່ງຂໍ້ມູນ: CL_BCEL_STMT_SUM (BANK_ACCT, BANK_DATE, SOLD, DR, CR, BALANCE)
-//   ຍອດຍົກມາ   = SOLD ຂອງວັນທຳອິດໃນຊ່ວງ  (ຖ້າບໍ່ມີທຸລະກຳໃນຊ່ວງ → BALANCE ວັນສຸດທ້າຍກ່ອນຊ່ວງ)
-//   ຍອດເຫຼືອທ້າຍ = BALANCE ຂອງວັນສຸດທ້າຍໃນຊ່ວງ  (ຖ້າບໍ່ມີທຸລະກຳໃນຊ່ວງ → ເທົ່າຍອດຍົກມາ)
+// ແຫຼ່ງຂໍ້ມູນ: CL_BCEL_STMT (BANK_ACCT, BANK_DATE, BANK_DR, BANK_CR, BANK_ENDING_BALANCE) — ເບິ່ງ balance.repo.ts
+//   ຍອດຍົກມາ   = ຍອດທ້າຍວັນສຸດທ້າຍກ່ອນຊ່ວງ  (ຖ້າບໍ່ມີ → ຍອດຕົ້ນລາຍການທຳອິດໃນຊ່ວງ)
+//   ຍອດເຫຼືອທ້າຍ = ຍອດຍົກມາ + ມີ − ໜີ້  (ຖ້າບໍ່ມີທຸລະກຳໃນຊ່ວງ → ເທົ່າຍອດຍົກມາ)
 // ສະກຸນເງິນ/ທະນາຄານ ມາຈາກຕາຕະລາງ CL_BANK_ACCT (CURENCY, BANK_ID) — ບໍ່ hardcode ແລ້ວ
 export type Ccy = string;
 export const NO_CCY = "—"; // ບັນຊີທີ່ບໍ່ມີໃນ CL_BANK_ACCT ຫຼື CURENCY ຫວ່າງ
@@ -22,15 +22,17 @@ export interface BalanceRaw {
   BANK_ACCT_NAME: string | null;
   BANK_ID: string | null;
   CURENCY: string | null;
-  OPEN_BAL: number | null; // SOLD ວັນທຳອິດໃນຊ່ວງ
-  PRIOR_BAL: number | null; // BALANCE ວັນສຸດທ້າຍກ່ອນຊ່ວງ
+  OPEN_BAL: number | null; // ຍອດຍົກມາ (ຍອດກ່ອນຊ່ວງ ຫຼື ຍອດຕົ້ນລາຍການທຳອິດ)
+  PRIOR_BAL: number | null; // ຍອດທ້າຍວັນສຸດທ້າຍກ່ອນຊ່ວງ
   DR: number;
   CR: number;
-  CLOSE_BAL: number | null; // BALANCE ວັນສຸດທ້າຍໃນຊ່ວງ
+  CLOSE_BAL: number | null; // ຍອດຍົກມາ + ມີ − ໜີ້
   FIRST_DATE: string | null;
   LAST_DATE: string | null;
   CNT: number; // ຈຳນວນວັນທີ່ມີຂໍ້ມູນ
-  MULTI: number; // ວັນທີ່ SOLD/BALANCE ບໍ່ເທົ່າກັນລະຫວ່າງ TXN_TYPE
+  N_DR: number; // ຈຳນວນລາຍການ ໜີ້
+  N_CR: number; // ຈຳນວນລາຍການ ມີ
+  MULTI: number; // 1 = ຍອດເລີ່ມຕົ້ນຫາຈາກຂໍ້ມູນທີ່ບໍ່ຊັດເຈນ
 }
 
 export interface BalanceLine {
@@ -42,6 +44,8 @@ export interface BalanceLine {
   open: number;
   dr: number;
   cr: number;
+  nDr: number; // ຈຳນວນລາຍການ ໜີ້
+  nCr: number; // ຈຳນວນລາຍການ ມີ
   close: number;
   hasMove: boolean; // ມີຂໍ້ມູນໃນຊ່ວງບໍ່
   diff: number; // ຍອດຍົກມາ − ໜີ້ + ມີ − ຍອດເຫຼືອທ້າຍ (ຄວນເປັນ 0)
@@ -53,7 +57,7 @@ export interface BalanceSection {
   ccy: Ccy;
   title: string;
   lines: BalanceLine[];
-  total: { open: number; dr: number; cr: number; close: number };
+  total: { open: number; dr: number; cr: number; close: number; nDr: number; nCr: number };
 }
 
 export const num = (v: unknown): number => {
@@ -62,6 +66,7 @@ export const num = (v: unknown): number => {
 };
 const nn = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : num(v));
 
+export const fmtInt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
 export const isOff = (n: number) => Math.abs(n) >= 0.005;
 export const fmt2 = (n: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -87,6 +92,8 @@ export function toBalanceRows(raw: unknown[]): BalanceRaw[] {
     FIRST_DATE: r.FIRST_DATE ? String(r.FIRST_DATE) : null,
     LAST_DATE: r.LAST_DATE ? String(r.LAST_DATE) : null,
     CNT: num(r.CNT),
+    N_DR: num(r.N_DR),
+    N_CR: num(r.N_CR),
     MULTI: num(r.MULTI),
   }));
 }
@@ -115,6 +122,8 @@ export function buildBalance(rows: BalanceRaw[]): BalanceSection[] {
         open,
         dr: r.DR,
         cr: r.CR,
+        nDr: r.N_DR,
+        nCr: r.N_CR,
         close,
         hasMove,
         diff: open - r.DR + r.CR - close,
@@ -122,12 +131,12 @@ export function buildBalance(rows: BalanceRaw[]): BalanceSection[] {
         lastDate: r.LAST_DATE,
       });
     }
-    const sum = (k: "open" | "dr" | "cr" | "close") => lines.reduce((a, l) => a + l[k], 0);
+    const sum = (k: "open" | "dr" | "cr" | "close" | "nDr" | "nCr") => lines.reduce((a, l) => a + l[k], 0);
     sections.push({
       ccy,
       title: ccyTitle(ccy),
       lines,
-      total: { open: sum("open"), dr: sum("dr"), cr: sum("cr"), close: sum("close") },
+      total: { open: sum("open"), dr: sum("dr"), cr: sum("cr"), close: sum("close"), nDr: sum("nDr"), nCr: sum("nCr") },
     });
   }
   return sections;

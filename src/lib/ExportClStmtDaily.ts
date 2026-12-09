@@ -74,14 +74,12 @@ export function exportClStmtDaily(res: StmtDailyResult, dateFrom: string, dateTo
   for (const f of foot) {
     ccys.forEach((c, i) => {
       const c0 = 1 + i * 4;
-      const span = 1; // ທຸກແຖວ: ປ້າຍກວ້າງ 2 ຖັນ + ຊ່ອງຈຳນວນ 1 ຖັນ + ຍອດເງິນ (ຍົກມາ/ເຫຼືອທ້າຍ ຊ່ອງຈຳນວນວ່າງ)
+      const span = f.count ? 1 : 2; // ແຖວມີຈຳນວນລາຍການ: ປ້າຍກວ້າງ 2 ຖັນ + ຈຳນວນ 1 ຖັນ
       put(ws, r, c0, txt(f.label, labelStyle(f.bg)));
       fillRange(ws, r, c0, r, c0 + span, () => blank(labelStyle(f.bg)));
       m(r, c0, r, c0 + span);
       if (f.count) {
         put(ws, r, c0 + 2, numv(summary[c][f.count], sCellN({ fmt: INT, bold: true, center: true })));
-      } else {
-        put(ws, r, c0 + 2, blank(labelStyle(f.bg)));
       }
       const v = summary[c][f.key];
       const bad = f.key === "close" && summary[c].bad;
@@ -103,3 +101,5 @@ export function exportClStmtDaily(res: StmtDailyResult, dateFrom: string, dateTo
   XLSXStyle.utils.book_append_sheet(wb, ws, "ສະເຕັດເມັ້ນ");
   saveBook(wb, `CL_ສະເຕັດເມັ້ນ_${dateFrom}_${dateTo}.xlsx`);
 }
+
+
