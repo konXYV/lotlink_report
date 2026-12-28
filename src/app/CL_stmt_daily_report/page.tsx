@@ -7,6 +7,7 @@ import {
   NO_CCY, buildStmtDaily, datesBetween, dayLabel, fmt2, fmtInt, monthBounds, type StmtDailyApi,
 } from "@/lib/clStmtDailyCore";
 import { exportClStmtDaily } from "@/lib/ExportClStmtDaily";
+import ClAcctFilter from "@/components/ClAcctFilter";
 import { useAuth } from "@/lib/authContext";
 import { SIGNERS, FONT_CSS } from "@/lib/clXlsxCommon";
 
@@ -41,6 +42,7 @@ export default function ClStmtDailyReportPage() {
   const [dateTo, setDateTo] = useState("");
   const [applied, setApplied] = useState<{ from: string; to: string } | null>(null);
   const [api, setApi] = useState<StmtDailyApi | null>(null);
+  const [selAccts, setSelAccts] = useState<string[]>([]); // ວ່າງ = ທຸກບັນຊີ
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -83,13 +85,27 @@ export default function ClStmtDailyReportPage() {
     }
   };
   const handleClear = () => {
-    setMonth(""); setDateFrom(""); setDateTo(""); setApplied(null); setApi(null); setError(null);
+    setMonth(""); setDateFrom(""); setDateTo(""); setApplied(null); setApi(null); setSelAccts([]); setError(null);
   };
   const handlePrint = () => { setPrintTime(new Date().toLocaleString("lo-LA")); setTimeout(() => window.print(), 100); };
 
+  const filteredApi = useMemo<StmtDailyApi | null>(() => {
+    if (!api || !selAccts.length) return api;
+    const s = new Set(selAccts);
+    return {
+      days: api.days.filter((d) => s.has(d.BANK_ACCT)),
+      prior: api.prior.filter((p) => s.has(p.BANK_ACCT)),
+      accts: api.accts.filter((a) => s.has(a.BANK_ACCT)),
+    };
+  }, [api, selAccts]);
+  // ບັນຊີທັງໝົດທີ່ມີໃນຂໍ້ມູນ (ໃຊ້ເປັນຕົວເລືອກ filter ເພີ່ມຈາກ CL_BANK_ACCT)
+  const extraAccts = useMemo(
+    () => (api ? [...new Set([...api.days.map((d) => d.BANK_ACCT), ...api.prior.map((p) => p.BANK_ACCT)])].map((a) => ({ BANK_ACCT: a })) : []),
+    [api],
+  );
   const res = useMemo(
-    () => (api && applied ? buildStmtDaily(api, datesBetween(applied.from, applied.to)) : null),
-    [api, applied],
+    () => (filteredApi && applied ? buildStmtDaily(filteredApi, datesBetween(applied.from, applied.to)) : null),
+    [filteredApi, applied],
   );
   const hasData = !!res && !loading && res.ccys.length > 0;
 
@@ -193,6 +209,7 @@ export default function ClStmtDailyReportPage() {
               </div>
             ))
           )}
+          <ClAcctFilter value={selAccts} onChange={setSelAccts} extra={extraAccts} accent="lime" />
           <div className="flex items-end gap-2">
             <button
               onClick={handleApply}
@@ -201,7 +218,7 @@ export default function ClStmtDailyReportPage() {
             >
               {loading ? (<><RefreshCw size={13} className="animate-spin" /> ກຳລັງໂຫຼດ...</>) : (<><Search size={13} /> ສະແດງຂໍ້ມູນ</>)}
             </button>
-            {(month || dateFrom || dateTo || applied) && (
+            {(month || dateFrom || dateTo || applied || selAccts.length > 0) && (
               <button onClick={handleClear} className="flex items-center gap-1 px-3 py-2 text-xs rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition">
                 <X size={12} /> ລ້າງ
               </button>
@@ -272,6 +289,9 @@ export default function ClStmtDailyReportPage() {
               <h2 className="text-sm font-bold text-slate-800">ລາຍງານການເຄື່ອນໄຫວບັນຊີ ບໍລິສັດ ຊິແອວ ແຊ່ງໝາຈຳກັດ</h2>
               <p className="text-sm font-bold text-slate-800">(ລາຍງານລວມຕາມສະກຸນເງິນ ແລະ ວັນທີ)</p>
               <p className="text-sm font-bold text-slate-800">ແຕ່ວັນທີ {dayLabel(applied!.from)} - {dayLabel(applied!.to)}</p>
+              {selAccts.length > 0 && (
+                <p className="text-xs font-semibold text-slate-700">ເລກບັນຊີ: {selAccts.join(", ")}</p>
+              )}
             </div>
 
             <div className="bg-white overflow-x-auto">

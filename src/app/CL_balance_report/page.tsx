@@ -7,6 +7,7 @@ import {
   NO_CCY, buildBalance, dayLabel, fmt2, fmtInt, isOff, toBalanceRows, type BalanceRaw,
 } from "@/lib/clBalanceCore";
 import { exportClBalance } from "@/lib/ExportClBalance";
+import ClAcctFilter from "@/components/ClAcctFilter";
 import { useAuth } from "@/lib/authContext";
 import { SIGNERS, FONT_CSS } from "@/lib/clXlsxCommon";
 
@@ -44,7 +45,8 @@ export default function ClBalanceReportPage() {
   const [dateTo, setDateTo] = useState("");
   const [appliedFrom, setAppliedFrom] = useState("");
   const [appliedTo, setAppliedTo] = useState("");
-  const [rows, setRows] = useState<BalanceRaw[]>([]);
+  const [allRows, setRows] = useState<BalanceRaw[]>([]);
+  const [selAccts, setSelAccts] = useState<string[]>([]); // ວ່າງ = ທຸກບັນຊີ
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
@@ -83,6 +85,7 @@ export default function ClBalanceReportPage() {
     setAppliedTo("");
     setHasSearched(false);
     setRows([]);
+    setSelAccts([]);
     setError(null);
   };
   const handlePrint = () => {
@@ -100,6 +103,10 @@ export default function ClBalanceReportPage() {
     }
   };
 
+  const rows = useMemo(
+    () => (selAccts.length ? allRows.filter((r) => selAccts.includes(r.BANK_ACCT)) : allRows),
+    [allRows, selAccts],
+  );
   const sections = useMemo(() => buildBalance(rows), [rows]);
   const hasData = hasSearched && !loading && rows.length > 0;
   const noMoveCount = useMemo(
@@ -177,6 +184,7 @@ export default function ClBalanceReportPage() {
               />
             </div>
           ))}
+          <ClAcctFilter value={selAccts} onChange={setSelAccts} extra={allRows} accent="emerald" />
           <div className="flex items-end gap-2">
             <button
               onClick={handleApply}
@@ -189,7 +197,7 @@ export default function ClBalanceReportPage() {
                 <><Search size={13} /> ສະແດງຂໍ້ມູນ</>
               )}
             </button>
-            {(dateFrom || dateTo || hasSearched) && (
+            {(dateFrom || dateTo || hasSearched || selAccts.length > 0) && (
               <button
                 onClick={handleClear}
                 className="flex items-center gap-1 px-3 py-2 text-xs rounded-lg border border-red-200 text-red-600 hover:bg-red-50 transition"
@@ -271,7 +279,7 @@ export default function ClBalanceReportPage() {
           </div>
         ) : rows.length === 0 ? (
           <div className="bg-white border border-black rounded-xl overflow-hidden">
-            {emptyMsg("ບໍ່ມີຂໍ້ມູນໃນ CL_BCEL_STMT")}
+            {emptyMsg(allRows.length ? "ບໍ່ພົບຂໍ້ມູນຂອງບັນຊີທີ່ເລືອກ" : "ບໍ່ມີຂໍ້ມູນໃນ CL_BCEL_STMT")}
           </div>
         ) : (
           <>
@@ -280,6 +288,9 @@ export default function ClBalanceReportPage() {
               <p className="text-sm font-bold text-slate-800">
                 ແຕ່ວັນທີ {dayLabel(appliedFrom)} - {dayLabel(appliedTo)}
               </p>
+              {selAccts.length > 0 && (
+                <p className="text-xs font-semibold text-slate-700">ເລກບັນຊີ: {selAccts.join(", ")}</p>
+              )}
             </div>
 
             {sections.map((s) => (
