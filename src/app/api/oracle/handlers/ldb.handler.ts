@@ -80,3 +80,110 @@ export async function handleLdbOtherItems(conn: Conn, OPT_OBJ: OPT, params: URLS
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return NextResponse.json({ rows: (result.rows ?? []).map((r: any) => ({ DATE_TIME: r.DATE_TIME ?? "", TXN_TYPE: r.TXN_TYPE ?? "", LDB_REF: r.LDB_REF ?? "", WITHDRAW: Number(r.WITHDRAW ?? 0) })) });
 }
+
+// ບັນຊີຮັບເງິນ LDB
+const LDB_RECEIVE_ACCT = "0302000010005944";
+
+// ════════════════════════════════════════════════════════════════════════
+//  ສົມທຽບຍອດຂາຍຫວຍ APP SOKXAY ທີ່ຊຳລະຜ່ານ LDB (view=ldb_bank_DEPOSIT)
+//   A = ORIGINAL_BILL_AMT ຂອງ SOKXAY_LOTTO_SELL
+//   B = A - ເງິນທີ່ລູກຄ້າຈ່າຍຈິງ (DEPOSIT - WITHDRAW)
+//   C = SOKXAY_REFUND_LOTTO_SELL (ບັນຊີຮັບ)
+//   D = A - B,  E = (D - C) * 1%,  F = D - E
+//   G = SOKXAY_LOTTO_SETTLE_CR ເຂົ້າບັນຊີຮັບ,  H = G - D
+// ════════════════════════════════════════════════════════════════════════
+export async function handleLdbBankDeposit(
+  conn: Conn,
+  OPT_OBJ: OPT,
+  params: URLSearchParams,
+) {
+  const fromDrawId = (params.get("fromDrawId") ?? "").trim();
+  const toDrawId = (params.get("toDrawId") ?? "").trim();
+  if (!/^\d+$/.test(fromDrawId) || !/^\d+$/.test(toDrawId)) {
+    return NextResponse.json(
+      { error: "ກະລຸນາໃສ່ເລກງວດເລີ່ມຕົ້ນ ແລະ ງວດສິ້ນສຸດໃຫ້ຖືກຕ້ອງ" },
+      { status: 400 },
+    );
+  }
+
+  const inRange = (col: string) =>
+    `TO_CHAR(${col}) >= :fromDrawId AND TO_CHAR(${col}) <= :toDrawId`;
+
+  const sql = `
+    WITH
+    sell_reversed AS (
+      SELECT LDB_TXN_ID
+      FROM ${VIEWS.LDB_STMT}
+      WHERE TXN_TYPE = 'SOKXAY_LOTTO_SELL'
+      GROUP BY LDB_TXN_ID
+      HAVING COUNT(*) > 1 AND SUM(DEPOSIT) - SUM(WITHDRAW) = 0
+    ),
+    sell AS (
+      SELECT TO_CHAR(s.DRAWID) AS DRAWID,
+             SUM(NVL(s.ORIGINAL_BILL_AMT, 0)) AS SALE_AMT,
+             SUM(NVL(s.DEPOSIT, 0) - NVL(s.WITHDRAW, 0)) AS PAID_AMT
+      FROM ${VIEWS.LDB_STMT} s
+      LEFT JOIN sell_reversed x ON x.LDB_TXN_ID = s.LDB_TXN_ID
+      WHERE s.TXN_TYPE = 'SOKXAY_LOTTO_SELL'
+        AND x.LDB_TXN_ID IS NULL
+        AND ${inRange("s.DRAWID")}
+      GROUP BY TO_CHAR(s.DRAWID)
+    ),
+    bank_reversed AS (
+      SELECT LDB_REF
+      FROM ${VIEWS.LDB_STMT}
+      WHERE ACCT_NO = :acct
+        AND TXN_TYPE IN ('SOKXAY_REFUND_LOTTO_SELL', 'SOKXAY_LOTTO_SETTLE_CR')
+      GROUP BY LDB_REF
+      HAVING COUNT(*) > 1 AND SUM(DEPOSIT) - SUM(WITHDRAW) = 0
+    ),
+    bank AS (
+      SELECT TO_CHAR(s.DRAWID) AS DRAWID,
+             SUM(CASE WHEN s.TXN_TYPE = 'SOKXAY_REFUND_LOTTO_SELL' THEN s.WITHDRAW ELSE 0 END) AS REFUND_AMT,
+             SUM(CASE WHEN s.TXN_TYPE = 'SOKXAY_LOTTO_SETTLE_CR' THEN s.DEPOSIT ELSE 0 END) AS SETTLE_AMT
+      FROM ${VIEWS.LDB_STMT} s
+      LEFT JOIN bank_reversed x ON x.LDB_REF = s.LDB_REF
+      WHERE s.ACCT_NO = :acct
+        AND s.TXN_TYPE IN ('SOKXAY_REFUND_LOTTO_SELL', 'SOKXAY_LOTTO_SETTLE_CR')
+        AND x.LDB_REF IS NULL
+        AND ${inRange("s.DRAWID")}
+      GROUP BY TO_CHAR(s.DRAWID)
+    )
+    SELECT sell.DRAWID,
+           sell.SALE_AMT,
+           sell.PAID_AMT,
+           NVL(bank.REFUND_AMT, 0) AS REFUND_AMT,
+           NVL(bank.SETTLE_AMT, 0) AS SETTLE_AMT
+    FROM sell
+    LEFT JOIN bank ON bank.DRAWID = sell.DRAWID
+    ORDER BY sell.DRAWID`;
+
+  const result = await conn.execute(
+    sql,
+    { fromDrawId, toDrawId, acct: LDB_RECEIVE_ACCT },
+    OPT_OBJ,
+  );
+
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data = (result.rows ?? []).map((r: any) => {
+    const sale = Number(r.SALE_AMT ?? 0);
+    const paid = Number(r.PAID_AMT ?? 0);
+    const refund = Number(r.REFUND_AMT ?? 0);
+    const settle = Number(r.SETTLE_AMT ?? 0);
+    const fee = round2((paid - refund) * 0.01);
+    return {
+      DRAWID: String(r.DRAWID ?? ""),
+      A_YODKHAI: sale,
+      DISCUSPOINT: round2(sale - paid),
+      REFUND_AMOUNT: refund,
+      AFTERDISCOUNT: paid,
+      FEE_ONE_PERCENT: fee,
+      AFTER_DISCUS_ALL: round2(paid - fee),
+      REAL_STMT: settle,
+      DIFF: round2(settle - paid),
+    };
+  });
+
+  return NextResponse.json({ data });
+}

@@ -29,6 +29,7 @@ export const VIEWS = {
   SCN_PORTAL_DATA: "ECOMMERCE2026.SCN_PORTAL_DATA",
   LOTLINK_SELL_BY_USER: "ECOMMERCE2026.LOTLINK_SELL_BY_USER",
   LOTLINK_UNIT: "ECOMMERCE2026.LOTLINK_UNIT",
+  ldb_bank_DEPOSIT: "ECOMMERCE2026.LDB_BANK_DEPOSIT",
 } as const;
 
 // ─── Bank Account Numbers ──────────────────────────────────────────────────
@@ -39,6 +40,7 @@ export const ACCOUNTS = {
   JDB_3180: "02920020000003180",
   LDB: "0302000010005221",
   BCEL_SCN_REWARD: "0131100213190",
+  BCEL_SCN_SALES: "0101100200577",
 } as const;
 
 // ─── Allowed sort columns (whitelist against SQL injection) ────────────────
@@ -101,11 +103,13 @@ export const VALID_VIEWS = [
   "scn_win_summary",
   "scn_win_draw_detail",
   "scn_win_tax5_items",
+  "scn_win_monthly",
   "unit_sell_summary",
   "overdue_unpaid_reward",
   "scn_reward_quota",
   "scn_lotlink_reward_recon_by_draw",
   "lotto_order_bcel_bill_check",
+  "scn_sales_bcel",
 ] as const;
 
 export type ViewKey = (typeof VALID_VIEWS)[number];

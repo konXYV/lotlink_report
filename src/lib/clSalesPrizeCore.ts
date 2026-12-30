@@ -29,6 +29,7 @@ interface RawBase {
 }
 export interface SalesRaw extends RawBase {
   BANK_IN: number; // ສະເພາະແຖວ APP
+  BANK_IN_DATE: string; // YYYY-MM-DD (ຫຼາຍວັນຄັ່ນດ້ວຍ ",") — ສະເພາະແຖວ APP
 }
 export interface PrizeRaw extends RawBase {
   FEE: number; // ຄ່າທຳນຽມຈ່າຍລາງວັນ ຈາກທະນາຄານ (ສະເພາະແຖວ APP)
@@ -71,7 +72,7 @@ const base = (o: Record<string, unknown>): RawBase => ({
 export const toSalesRows = (json: unknown[]): SalesRaw[] =>
   json.map((r) => {
     const o = r as Record<string, unknown>;
-    return { ...base(o), BANK_IN: Number(o.BANK_IN ?? 0) };
+    return { ...base(o), BANK_IN: Number(o.BANK_IN ?? 0), BANK_IN_DATE: String(o.BANK_IN_DATE ?? "") };
   });
 export const toPrizeRows = (json: unknown[]): PrizeRaw[] =>
   json.map((r) => {
@@ -180,3 +181,5 @@ export const fmt2 = (n: number) => {
 };
 export const dayLabel = (d: string) =>
   d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—";
+/** ວັນທີເງິນເຂົ້າບັນຊີ (ອາດມີຫຼາຍວັນ ຄັ່ນດ້ວຍ ",") */
+export const dayListLabel = (d: string) => d.split(",").map(dayLabel).join(", ");

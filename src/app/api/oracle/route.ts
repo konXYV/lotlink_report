@@ -49,6 +49,7 @@ import {
   handleLdbRewardSummary,
   handleLdbTaxRewardItems,
   handleLdbOtherItems,
+  handleLdbBankDeposit,
 } from "./handlers/ldb.handler";
 // Summary & channel
 import {
@@ -63,6 +64,7 @@ import {
   handleScnWinSummary,
   handleScnWinDrawDetail,
   handleScnWinTax5Items,
+  handleScnWinMonthly,
 } from "./handlers/scn_win_summary.handler";
 // Unit sell summary (toubee_unit_summary / nkl_unit_sell_summary / withdraw_summary_by_province)
 import { handleUnitSellSummary } from "./handlers/unit_sell_summary.handler";
@@ -74,6 +76,9 @@ import { handleScnRewardQuota } from "./handlers/scn_reward_quota.handler";
 import { handleScnLotlinkRewardRecon } from "./handlers/scn_sell_reconciliation.handler";
 // LOTTO_ORDER_BCEL bill lookup
 import { handleLottoOrderBcelBillCheck } from "./handlers/lotto_order_bcel_check.handler";
+
+// SCN sales into BCEL (O_SCN_BCEL_STMT, BCEL_CR)
+import { handleScnSalesBcel } from "./handlers/scn_sales_bcel.handler";
 
 export async function GET(req: NextRequest) {
   const params = new URL(req.url).searchParams;
@@ -187,6 +192,8 @@ export async function GET(req: NextRequest) {
         return await handleLdbTaxRewardItems(connection, OPT_OBJ, params);
       case "ldb_other_items":
         return await handleLdbOtherItems(connection, OPT_OBJ, params);
+      case "ldb_bank_DEPOSIT":
+        return await handleLdbBankDeposit(connection, OPT_OBJ, params);
 
       // ── Sell Summary ──────────────────────────────────────────────────────
       case "sell_summary_draw_ids":
@@ -207,6 +214,8 @@ export async function GET(req: NextRequest) {
         return await handleScnWinDrawDetail(connection, OPT_OBJ, params);
       case "scn_win_tax5_items":
         return await handleScnWinTax5Items(connection, OPT_OBJ, params);
+      case "scn_win_monthly":
+        return await handleScnWinMonthly(connection, OPT_OBJ, params);
 
       // ── Unit Sell Summary (toubee / nkl / province, via `variant` param) ───
       case "unit_sell_summary":
@@ -227,6 +236,10 @@ export async function GET(req: NextRequest) {
       // ── LOTTO_ORDER_BCEL bill check ───────────────────────────────────────
       case "lotto_order_bcel_bill_check":
         return await handleLottoOrderBcelBillCheck(connection, OPT_OBJ, params);
+
+      // ── SCN sales via BCEL E-commerce settlement ──────────────────────────
+      case "scn_sales_bcel":
+        return await handleScnSalesBcel(connection, OPT_OBJ, params);
 
       default:
         return NextResponse.json(

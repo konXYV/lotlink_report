@@ -49,6 +49,7 @@ export interface ClSalesRow {
   CASH: number; // ຈ່າຍເງິນສົດ (USEPOINTFLAG ≠ 1)
   POINT: number; // ຈ່າຍຄະແນນ (USEPOINTFLAG = 1)
   BANK_IN: number; // ເງິນເຂົ້າບັນຊີຈິງ (ສະເພາະແຖວ APP)
+  BANK_IN_DATE: string; // ວັນທີເງິນເຂົ້າບັນຊີ YYYY-MM-DD (ຫຼາຍວັນຄັ່ນດ້ວຍ ",") — ສະເພາະແຖວ APP
 }
 
 export interface ClPrizeRow {
@@ -126,20 +127,26 @@ export async function getClSalesByDraw(
        GROUP BY TO_CHAR(DRAWID), NVL(TRIM(USERNAME),'-')
     ),
     bin AS (
-      SELECT TRIM(DRAWID) AS DRAWID, SUM(NVL(BANK_CR,0)) AS A
-        FROM CL_BCEL_STMT
-       WHERE ${BANK_IN_COND} AND TRIM(DRAWID) IN (SELECT DRAWID FROM ids)
-       GROUP BY TRIM(DRAWID)
+      -- ລວມຕໍ່ວັນກ່ອນ ແລ້ວຈຶ່ງຕໍ່ວັນທີເປັນຂໍ້ຄວາມ (ບໍ່ໃຫ້ວັນທີຊ້ຳ)
+      SELECT DRAWID, SUM(A) AS A,
+             LISTAGG(TO_CHAR(BD,'YYYY-MM-DD'), ',') WITHIN GROUP (ORDER BY BD) AS DT
+        FROM (
+          SELECT TRIM(DRAWID) AS DRAWID, TRUNC(BANK_DATE) AS BD, SUM(NVL(BANK_CR,0)) AS A
+            FROM CL_BCEL_STMT
+           WHERE ${BANK_IN_COND} AND TRIM(DRAWID) IN (SELECT DRAWID FROM ids)
+           GROUP BY TRIM(DRAWID), TRUNC(BANK_DATE)
+        )
+       GROUP BY DRAWID
     )
     -- ແຖວ APP: ມີທຸກງວດ (ເງິນເຂົ້າບັນຊີເປັນຂອງ APP)
     SELECT d.DRAWID, TO_CHAR(d.D,'YYYY-MM-DD') AS DAY, :appUser AS UN, 1 AS IS_APP,
-           NVL(s.CASH,0) AS CASH, NVL(s.PT,0) AS PT, NVL(b.A,0) AS BANK_IN
+           NVL(s.CASH,0) AS CASH, NVL(s.PT,0) AS PT, NVL(b.A,0) AS BANK_IN, b.DT AS BANK_IN_DATE
       FROM dd d
       LEFT JOIN sel s ON s.DRAWID = d.DRAWID AND s.IS_APP = 1
       LEFT JOIN bin b ON b.DRAWID = d.DRAWID
     UNION ALL
     -- ແຖວຜູ້ຂາຍອື່ນ (ເຊັ່ນ PDF)
-    SELECT s.DRAWID, TO_CHAR(d.D,'YYYY-MM-DD'), s.UN, 0, s.CASH, s.PT, 0
+    SELECT s.DRAWID, TO_CHAR(d.D,'YYYY-MM-DD'), s.UN, 0, s.CASH, s.PT, 0, NULL
       FROM sel s JOIN dd d ON d.DRAWID = s.DRAWID
      WHERE s.IS_APP = 0
      ORDER BY 2, 1, 3`;
@@ -166,6 +173,7 @@ export async function getClSalesByDraw(
       CASH: Number(r.CASH ?? 0),
       POINT: Number(r.PT ?? 0),
       BANK_IN: Number(r.BANK_IN ?? 0),
+      BANK_IN_DATE: String(r.BANK_IN_DATE ?? ""),
     }));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const u = ((unRes.rows as any[]) ?? [])[0] ?? {};

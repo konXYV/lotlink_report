@@ -10,6 +10,7 @@ import {
   SVC_LABEL,
   buildSales,
   dayLabel,
+  dayListLabel,
   fmt2,
   isOff,
   toSalesRows,
@@ -151,7 +152,7 @@ export default function ClSalesReportPage() {
         <th rowSpan={2} className={`${TH} font-bold`}>ລວມມູນຄ່າຂາຍໄດ້</th>
         <th className={TH}>ຄ່າທໍານຽມ</th>
         <th rowSpan={2} className={TH}>ຍອດຂາຍຫຼັງຫັກຄ່າທໍານຽມ</th>
-        <th className={TH}>ເງິນເຂົ້າບັນຊີ</th>
+        <th colSpan={2} className={TH}>ເງິນເຂົ້າບັນຊີ</th>
         <th rowSpan={2} className={`${TH} text-red-700`}>
           ສ່ວນຕ່າງຍອດຂາຍໃນລະບົບ<br />ແລະ ຍອດເງິນເຂົ້າບັນຊີ
         </th>
@@ -160,6 +161,7 @@ export default function ClSalesReportPage() {
         <th className={TH}>ຈ່າຍເງິນສົດ</th>
         <th className={TH}>ຈ່າຍຄະແນນ</th>
         <th className={TH}>{feeLabel}</th>
+        <th className={TH}>ວັນທີເງິນເຂົ້າ</th>
         <th className={`${TH} font-bold`}>{ACCT_SALES_IN}</th>
       </tr>
     </thead>
@@ -179,11 +181,12 @@ export default function ClSalesReportPage() {
           <>
             <td className={TD}>{fmt2(l.c.FEE)}</td>
             <td className={TD}>{fmt2(l.c.NET)}</td>
+            <td className={TDC}>{dayListLabel(l.BANK_IN_DATE)}</td>
             <td className={TD}>{fmt2(l.c.BANK_IN)}</td>
             <td className={`${TD} ${diffCls(l.c.DIFF)}`}>{fmt2(l.c.DIFF)}</td>
           </>
         ) : (
-          <td colSpan={4} className={TD} />
+          <td colSpan={5} className={TD} />
         )}
       </tr>
     ));
@@ -198,11 +201,12 @@ export default function ClSalesReportPage() {
         <>
           <td className={cls}>{fmt2(c.FEE)}</td>
           <td className={cls}>{fmt2(c.NET)}</td>
+          <td className={cls} />
           <td className={cls}>{fmt2(c.BANK_IN)}</td>
           <td className={`${cls} ${diffCls(c.DIFF)}`}>{fmt2(c.DIFF)}</td>
         </>
       ) : (
-        <td colSpan={4} className={cls} />
+        <td colSpan={5} className={cls} />
       )}
     </tr>
   );

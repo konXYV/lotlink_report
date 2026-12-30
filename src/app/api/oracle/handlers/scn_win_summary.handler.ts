@@ -204,3 +204,83 @@ export async function handleScnWinTax5Items(
     })),
   });
 }
+
+// ════════════════════════════════════════════════════════════════════════
+//  ສັງລວມຕາມງວດ — ກອງຈາກ ງວດ ຫາ ງວດ (DRAWID), 1 ງວດ = 1 ແຖວ
+//  ລວມທຸກລາຍຈ່າຍຂອງງວດນັ້ນ ບໍ່ວ່າຈະຈ່າຍວັນໃດ
+//  ວັນທີ = ວັນທີຂອງງວດ (LOTLINK_BILL_SCN.DRAW_DATE) ບໍ່ແມ່ນ BCEL_DATE
+//  ສູດແຕ່ລະຖັນຄືກັນກັບ handleScnWinSummary
+// ════════════════════════════════════════════════════════════════════════
+export async function handleScnWinMonthly(
+  conn: Conn,
+  OPT_OBJ: OPT,
+  params: URLSearchParams,
+) {
+  const drawFrom = (params.get("draw_from") ?? "").trim();
+  const drawTo = (params.get("draw_to") ?? "").trim();
+
+  if (
+    (!drawFrom && !drawTo) ||
+    [drawFrom, drawTo].some((v) => v && !/^\d+$/.test(v))
+  ) {
+    return NextResponse.json(
+      { error: "ກະລຸນາໃສ່ເລກງວດໃຫ້ຖືກຕ້ອງ" },
+      { status: 400 },
+    );
+  }
+
+  // ປ້ອງກັນ ORA-01722 ຖ້າ DRAWID ມີຄ່າທີ່ບໍ່ແມ່ນຕົວເລກ
+  const drawNum = `CASE WHEN REGEXP_LIKE(TRIM(DRAWID), '^[0-9]+$') THEN TO_NUMBER(TRIM(DRAWID)) END`;
+  const conditions: string[] = [`BCEL_ACCT = :bcelAcct`];
+  const binds: Record<string, string | number> = {
+    bcelAcct: SCN_WIN_BCEL_ACCT,
+  };
+  if (drawFrom) {
+    conditions.push(`${drawNum} >= :drawFrom`);
+    binds.drawFrom = Number(drawFrom);
+  }
+  if (drawTo) {
+    conditions.push(`${drawNum} <= :drawTo`);
+    binds.drawTo = Number(drawTo);
+  }
+
+  const sql = `
+    WITH pay AS (
+      SELECT
+        ${drawNum} AS DRAW_NO,
+        SUM(CASE WHEN TXN_TYPE IN ('SCN LOTTERY PRIZE', 'SCNN LOTTERY PRIZE') THEN BCEL_DR ELSE 0 END) AS PRIZE,
+        SUM(CASE WHEN TXN_TYPE IN ('SCN BONUS','SCN BONUS ADJUST') THEN BCEL_DR ELSE 0 END) AS BONUS,
+        SUM(CASE WHEN TXN_TYPE IN ('FEE_SCN LOTTERY PRIZE', 'FEE_SCNN LOTTERY PRIZE') THEN BCEL_DR ELSE 0 END) AS FEE_PRIZE,
+        SUM(CASE WHEN TXN_TYPE IN ('FEE_SCN BONUS', 'FEE_SCNN BONUS') THEN BCEL_DR ELSE 0 END) AS FEE_BONUS,
+        SUM(CASE WHEN TXN_TYPE = 'BANK_FEE' THEN BCEL_DR ELSE 0 END) AS BANK_FEE,
+        SUM(CASE WHEN TXN_TYPE = 'TAX SCN LOTTERY PRIZE' THEN BCEL_CR ELSE 0 END) AS TAX5
+      FROM ${VIEWS.SCN_BCEL_STMT}
+      WHERE ${conditions.join(" AND ")}
+      GROUP BY ${drawNum}
+    ),
+    draws AS (
+      SELECT ${drawNum} AS DRAW_NO, MIN(DRAW_DATE) AS DRAW_DATE
+      FROM ${VIEWS.LOTLINK_BILL_SCN}
+      WHERE ${drawNum} IN (SELECT DRAW_NO FROM pay)
+      GROUP BY ${drawNum}
+    )
+    SELECT pay.*, draws.DRAW_DATE
+    FROM pay
+    LEFT JOIN draws ON draws.DRAW_NO = pay.DRAW_NO
+    ORDER BY pay.DRAW_NO`;
+
+  const result = await conn.execute(sql, binds, OPT_OBJ);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (result.rows ?? []).map((r: any) => ({
+    DRAWID: String(r.DRAW_NO ?? ""),
+    DRAW_DATE: toYMD(r.DRAW_DATE),
+    PRIZE: Number(r.PRIZE ?? 0),
+    BONUS: Number(r.BONUS ?? 0),
+    FEE_PRIZE: Number(r.FEE_PRIZE ?? 0),
+    FEE_BONUS: Number(r.FEE_BONUS ?? 0),
+    BANK_FEE: Number(r.BANK_FEE ?? 0),
+    TAX5: Number(r.TAX5 ?? 0),
+  }));
+
+  return NextResponse.json({ rows });
+}

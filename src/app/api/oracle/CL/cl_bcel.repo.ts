@@ -6,6 +6,7 @@
 //   FEE_LOTTERY PRIZE, FEE_Pupatao prize
 // TXN_TYPE ອື່ນທີ່ບໍ່ຢູ່ໃນລາຍການນີ້ຈະຖືກລວມເຂົ້າຄໍລຳ "ອື່ນໆ" ຕໍ່ວັນ (ຄືຮູບແບບ BCEL)
 import { withClConnection } from "./cl.connection";
+import { ACCT_PRIZE_OUT } from "@/lib/clSalesPrizeCore";
 
 export interface ClReconciliationRow {
   ວັນທີ: string | null;
@@ -50,8 +51,9 @@ export interface ClReconciliationByDrawRow {
 const KNOWN_TYPES_SQL = `'FTR','LOTTERY PRIZE','FEE_LOTTERY PRIZE','Dog racing prize','FEE_Dog racing prize','TAX Dog racing prize','Pupatao prize','FEE_Pupatao prize','TAX Pupatao prize','TRANSFER BY','CHARGE FEE'`;
 
 function buildDateBinds(dateFrom?: string, dateTo?: string) {
-  const conditions: string[] = [];
-  const binds: Record<string, string> = {};
+  // ທັງ 2 ໜ້າ (ຕາມວັນທີ / ຕາມງວດ) ດຶງສະເພາະບັນຊີ 0101300016635
+  const conditions: string[] = ["BANK_ACCT = :acct"];
+  const binds: Record<string, string> = { acct: ACCT_PRIZE_OUT };
   if (dateFrom) {
     conditions.push("BANK_DATE >= TO_DATE(:dateFrom, 'YYYY-MM-DD')");
     binds.dateFrom = dateFrom;
